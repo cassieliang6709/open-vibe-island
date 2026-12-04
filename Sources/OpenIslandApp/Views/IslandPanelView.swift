@@ -915,6 +915,7 @@ struct IslandPanelView: View {
             compactUsageSummaryView(providers, layout: .init(usesShortTitle: true, showsAllWindows: true, showsRemaining: false))
             compactUsageSummaryView(providers, layout: .init(usesShortTitle: false, showsAllWindows: false, showsRemaining: false))
             compactUsageSummaryView(providers, layout: .init(usesShortTitle: true, showsAllWindows: false, showsRemaining: false))
+            compactUsageSummaryView(providers, layout: .init(usesShortTitle: true, showsAllWindows: false, showsRemaining: false, usesBrandDot: true))
         }
     }
 
@@ -1104,7 +1105,32 @@ struct IslandPanelView: View {
         .fixedSize(horizontal: true, vertical: false)
     }
 
+    @ViewBuilder
     private func compactUsageChip(
+        _ provider: UsageProviderPresentation,
+        layout: UsageChipLayout
+    ) -> some View {
+        if layout.usesBrandDot {
+            brandDotUsageChip(provider)
+        } else {
+            labeledUsageChip(provider, layout: layout)
+        }
+    }
+
+    private func brandDotUsageChip(_ provider: UsageProviderPresentation) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(provider.brandColor)
+                .frame(width: 6, height: 6)
+
+            Text("\(provider.peakUsagePercentage)%")
+                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                .foregroundStyle(usageColor(for: provider.peakUsedPercentage))
+        }
+        .help("\(provider.title): \(usageHelpText(for: provider))")
+    }
+
+    private func labeledUsageChip(
         _ provider: UsageProviderPresentation,
         layout: UsageChipLayout
     ) -> some View {
@@ -1209,6 +1235,9 @@ private struct UsageChipLayout {
     let usesShortTitle: Bool
     let showsAllWindows: Bool
     let showsRemaining: Bool
+    /// Sparsest rung: a brand-colored dot and the peak percentage, with the
+    /// full breakdown left to the hover tooltip.
+    var usesBrandDot = false
 }
 
 private struct UsageProviderPresentation: Identifiable {
@@ -1232,6 +1261,22 @@ private struct UsageProviderPresentation: Identifiable {
 
     var peakUsagePercentage: Int {
         peakWindow?.roundedUsedPercentage ?? 0
+    }
+
+    /// Matches the agent brand colors used on session rows.
+    var brandColor: Color {
+        let hex: String
+        switch id {
+        case "claude":
+            hex = AgentTool.claudeCode.brandColorHex
+        case "codex":
+            hex = AgentTool.codex.brandColorHex
+        case "antigravity":
+            hex = "#b48cff"
+        default:
+            return .white.opacity(0.74)
+        }
+        return Color(hex: hex) ?? .white.opacity(0.74)
     }
 
     var shortTitle: String {
