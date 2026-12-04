@@ -203,6 +203,35 @@ struct V6CenterLabelView: View {
     }
 }
 
+// MARK: - Waiting-on-you badge
+
+/// Orange count of sessions whose agent asked a question the user left
+/// unanswered. Shown regardless of the right-slot preference.
+struct WaitingOnYouBadge: View {
+    let count: Int
+
+    static let fill = IslandDesignPalette.Status.waitingAggregate
+    static let ink = Color(red: 65.0 / 255.0, green: 36.0 / 255.0, blue: 2.0 / 255.0)
+
+    var body: some View {
+        Text("\(count)")
+            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .foregroundStyle(Self.ink)
+            .padding(.horizontal, 6)
+            .frame(minWidth: 18, minHeight: 16)
+            .background(Capsule().fill(Self.fill))
+    }
+
+    /// Digits at 11pt mono ≈ 7.2pt/char plus 6pt padding each side, never
+    /// narrower than the 18pt circle used for single digits.
+    static func intrinsicWidth(of count: Int) -> CGFloat {
+        let digits = CGFloat(max(1, String(count).count))
+        return max(18, digits * 7.2 + 12)
+    }
+}
+
 // MARK: - Closed-pill layouts
 
 /// The canonical v6 closed-island pill rendered inside a fixed-height frame.
@@ -225,6 +254,9 @@ struct V6ClosedPill: View {
     /// Island surface fill — see `IslandBackgroundStyle`.
     var background: Color = V6Palette.ink
 
+    /// Sessions waiting on the user; 0 hides the orange badge.
+    var waitingCount: Int = 0
+
     var body: some View {
         switch layout {
         case .external: externalBody
@@ -240,6 +272,7 @@ struct V6ClosedPill: View {
     // Minimum breathing room between the center label (or glyph, when no
     // label) and the right-slot content so they never touch at small widths.
     private static let innerGap: CGFloat = 6
+    private static let badgeGap: CGFloat = 5
 
     var resolvedWidth: CGFloat {
         switch layout {
@@ -249,7 +282,11 @@ struct V6ClosedPill: View {
             let rightWidth = rightSlot.map { V6RightSlotView.intrinsicWidth(of: $0) } ?? 0
             let labelBlock = label == nil ? 0 : 6 + labelWidth
             let rightBlock = rightSlot == nil ? 0 : Self.innerGap + rightWidth
-            return max(minWidth, pad * 2 + glyphWidth + labelBlock + rightBlock)
+            let badgeGap = rightSlot == nil ? Self.innerGap : Self.badgeGap
+            let badgeBlock = waitingCount > 0
+                ? badgeGap + WaitingOnYouBadge.intrinsicWidth(of: waitingCount)
+                : 0
+            return max(minWidth, pad * 2 + glyphWidth + labelBlock + rightBlock + badgeBlock)
         case .macbook:
             return 44 + physicalNotchWidth + 44
         }
@@ -280,6 +317,12 @@ struct V6ClosedPill: View {
                     V6RightSlotView(content: rightSlot)
                         .transition(.opacity.combined(with: .move(edge: .trailing)))
                 }
+
+                if waitingCount > 0 {
+                    WaitingOnYouBadge(count: waitingCount)
+                        .padding(.leading, rightSlot == nil ? 0 : Self.badgeGap)
+                        .transition(.opacity.combined(with: .move(edge: .trailing)))
+                }
             }
             .padding(.horizontal, pad)
         }
@@ -290,6 +333,7 @@ struct V6ClosedPill: View {
                 AnyHashable(label ?? ""),
                 AnyHashable(rightSlot.map(RightSlotKey.init) ?? .none),
                 AnyHashable(mode),
+                AnyHashable(waitingCount),
             ])
         )
     }
@@ -307,7 +351,11 @@ struct V6ClosedPill: View {
 
                 Spacer(minLength: 0)
 
-                if let rightSlot {
+                // The gutter beside a physical notch fits one item, so the
+                // waiting badge takes the right slot's place while it shows.
+                if waitingCount > 0 {
+                    WaitingOnYouBadge(count: waitingCount)
+                } else if let rightSlot {
                     V6RightSlotView(content: rightSlot)
                 }
             }

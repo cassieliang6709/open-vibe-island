@@ -204,6 +204,12 @@
 "island.section.justDone" = "剛完成";
 "island.section.idle" = "閒置";
 "island.showAll" = "顯示全部 %lld 個工作階段";
+"island.waitingOnYou.title" = "等你回覆";
+"island.waitingOnYou.jump" = "跳回";
+"island.waitingOnYou.snooze" = "明天再說";
+"island.waitingOnYou.dismiss" = "不用了";
+"island.waitingOnYou.waitedMinutes" = "等了 %lld 分鐘";
+"island.waitingOnYou.waitedHours" = "等了 %lld 小時";
 "island.collapseList" = "收起清單";
 "island.usageWaiting" = "等待用量資料";
 

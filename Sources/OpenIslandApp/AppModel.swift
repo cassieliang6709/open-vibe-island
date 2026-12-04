@@ -52,9 +52,16 @@ final class AppModel {
             _cachedSessionBuckets = nil
             pruneAgentsGridObservationTicketsIfNeeded()
             bridgeServer.updateStateSnapshot(state)
+            refreshWaitingOnYou()
         }
     }
     @ObservationIgnored private var _cachedSessionBuckets: (primary: [AgentSession], overflow: [AgentSession])?
+
+    /// Sessions whose agent asked a question the user left unanswered,
+    /// oldest first. See `AppModel+WaitingOnYou.swift`.
+    var waitingOnYouSessionIDs: [String] = []
+    @ObservationIgnored var waitingOnYouTracker = WaitingOnYouTracker()
+    @ObservationIgnored var waitingOnYouTickTask: Task<Void, Never>?
 
     /// Monotonic ticket assigned the first time a session ID shows up in the
     /// closed-island's right-slot surfaced set. Drives the grid's display
@@ -767,6 +774,7 @@ final class AppModel {
             self?.discovery.maintainCodexAppSessionsIfNeeded()
         }
         refreshOverlayDisplayConfiguration()
+        startWaitingOnYouTracking()
         hasFinishedInit = true
     }
 

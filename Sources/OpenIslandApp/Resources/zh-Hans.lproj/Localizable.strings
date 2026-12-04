@@ -204,6 +204,12 @@
 "island.section.justDone" = "刚完成";
 "island.section.idle" = "空闲";
 "island.showAll" = "显示全部 %lld 个会话";
+"island.waitingOnYou.title" = "等你回复";
+"island.waitingOnYou.jump" = "跳回";
+"island.waitingOnYou.snooze" = "明天再说";
+"island.waitingOnYou.dismiss" = "不用了";
+"island.waitingOnYou.waitedMinutes" = "等了 %lld 分钟";
+"island.waitingOnYou.waitedHours" = "等了 %lld 小时";
 "island.collapseList" = "收起列表";
 "island.usageWaiting" = "等待用量数据";
 

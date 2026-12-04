@@ -294,7 +294,8 @@ struct IslandPanelView: View {
             height: closedNotchHeight,
             physicalNotchWidth: layout == .macbook ? physicalNotchWidth : 0,
             minWidth: 70,
-            background: model.islandBackgroundStyle.color
+            background: model.islandBackgroundStyle.color,
+            waitingCount: model.waitingOnYouSessionIDs.count
         )
     }
 
@@ -641,7 +642,9 @@ struct IslandPanelView: View {
                     .buttonStyle(.plain)
                 }
             } else {
-                ForEach(model.islandSessionSections) { section in
+                waitingOnYouSection(referenceDate: referenceDate)
+
+                ForEach(sectionsExcludingWaitingOnYou) { section in
                     VStack(alignment: .leading, spacing: 0) {
                         if model.islandSessionGroup != .none {
                             sessionSectionHeader(section)
@@ -691,7 +694,9 @@ struct IslandPanelView: View {
 
     @ViewBuilder
     private func sessionRowsContent(referenceDate: Date) -> some View {
-        ForEach(model.islandSessionSections) { section in
+        waitingOnYouSection(referenceDate: referenceDate)
+
+        ForEach(sectionsExcludingWaitingOnYou) { section in
             VStack(alignment: .leading, spacing: 0) {
                 if model.islandSessionGroup != .none {
                     sessionSectionHeader(section)
@@ -717,6 +722,35 @@ struct IslandPanelView: View {
                     )
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func waitingOnYouSection(referenceDate: Date) -> some View {
+        let sessions = model.waitingOnYouSessions
+        if !sessions.isEmpty {
+            WaitingOnYouSection(
+                sessions: sessions,
+                referenceDate: referenceDate,
+                sideInset: sessionListSideInset,
+                lang: model.lang,
+                askedAt: { model.waitingOnYouAskedAt($0) },
+                onJump: { model.jumpToSession($0) },
+                onSnooze: { model.snoozeWaitingOnYou($0) },
+                onDismiss: { model.dismissWaitingOnYou($0) }
+            )
+        }
+    }
+
+    /// Regular sections minus sessions already shown under "waiting on you",
+    /// dropping sections that end up empty.
+    private var sectionsExcludingWaitingOnYou: [IslandSessionSection] {
+        let waitingIDs = Set(model.waitingOnYouSessionIDs)
+        guard !waitingIDs.isEmpty else { return model.islandSessionSections }
+        return model.islandSessionSections.compactMap { section in
+            let remaining = section.sessions.filter { !waitingIDs.contains($0.id) }
+            guard !remaining.isEmpty else { return nil }
+            return IslandSessionSection(id: section.id, title: section.title, sessions: remaining)
         }
     }
 

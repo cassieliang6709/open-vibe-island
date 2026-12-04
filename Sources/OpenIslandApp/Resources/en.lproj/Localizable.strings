@@ -204,6 +204,12 @@
 "island.section.justDone" = "Just done";
 "island.section.idle" = "Idle";
 "island.showAll" = "Show all %lld sessions";
+"island.waitingOnYou.title" = "Waiting on you";
+"island.waitingOnYou.jump" = "Jump back";
+"island.waitingOnYou.snooze" = "Tomorrow";
+"island.waitingOnYou.dismiss" = "Not needed";
+"island.waitingOnYou.waitedMinutes" = "Waiting %lld min";
+"island.waitingOnYou.waitedHours" = "Waiting %lld h";
 "island.collapseList" = "Collapse list";
 "island.usageWaiting" = "Usage waiting";
 
