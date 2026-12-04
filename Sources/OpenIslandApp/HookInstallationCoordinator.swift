@@ -121,6 +121,12 @@ final class HookInstallationCoordinator {
     private var claudeUsageMonitorTask: Task<Void, Never>?
 
     @ObservationIgnored
+    private var claudeUsagePollTask: Task<Void, Never>?
+
+    /// The usage endpoint is rate limited; quotas move slowly anyway.
+    private nonisolated static let claudeUsagePollInterval: Duration = .seconds(300)
+
+    @ObservationIgnored
     private var codexUsageMonitorTask: Task<Void, Never>?
 
     @ObservationIgnored
@@ -1472,6 +1478,36 @@ final class HookInstallationCoordinator {
                 try? await Task.sleep(for: .seconds(30))
             }
         }
+
+        startClaudeUsagePollingIfNeeded()
+    }
+
+    /// Polls Anthropic's usage endpoint so Claude quotas show up even when no
+    /// terminal Claude Code feeds the statusLine bridge (e.g. Claude desktop).
+    /// The result lands in the bridge's cache file, so the regular reader
+    /// above picks it up.
+    private func startClaudeUsagePollingIfNeeded() {
+        guard claudeUsagePollTask == nil else { return }
+
+        claudeUsagePollTask = Task.detached(priority: .utility) { [weak self] in
+            let fetcher = ClaudeUsageFetcher.live()
+
+            while !Task.isCancelled {
+                do {
+                    if let payload = try await fetcher.fetch(), !payload.isEmpty {
+                        try ClaudeUsageFetcher.writeCache(payload)
+                        await self?.refreshClaudeUsageState()
+                    }
+                } catch {
+                    await self?.reportStatus("Failed to fetch Claude usage: \(error)")
+                }
+                try? await Task.sleep(for: Self.claudeUsagePollInterval)
+            }
+        }
+    }
+
+    private func reportStatus(_ message: String) {
+        onStatusMessage?(message)
     }
 
     func startCodexUsageMonitoringIfNeeded() {
