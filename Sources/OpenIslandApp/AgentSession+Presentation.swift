@@ -437,6 +437,19 @@ extension AgentSession {
     /// Short object of the running tool: a file name for file tools, the
     /// first line of the command otherwise.
     static func runningSubject(toolName: String, preview: String?) -> String? {
+        let verbKey = runningVerbKey(for: toolName)
+        var preview = preview
+        if let text = preview?.trimmingCharacters(in: .whitespacesAndNewlines), text.hasPrefix("{") {
+            // Some hosts hand over the raw tool input as JSON.
+            guard let value = jsonSubject(text) else {
+                return nil
+            }
+            preview = value
+        } else if verbKey == nil {
+            // Unknown tools (MCP etc.) preview opaque arguments; the tool
+            // name alone reads better.
+            return nil
+        }
         guard let firstLine = preview?
             .split(whereSeparator: \.isNewline)
             .map({ $0.trimmingCharacters(in: .whitespaces) })
@@ -444,12 +457,41 @@ extension AgentSession {
         else {
             return nil
         }
-        if runningVerbKey(for: toolName) == "island.running.edit"
-            || runningVerbKey(for: toolName) == "island.running.read",
+        if verbKey == "island.running.edit" || verbKey == "island.running.read",
            firstLine.contains("/"), !firstLine.contains(" ") {
             return (firstLine as NSString).lastPathComponent
         }
         return firstLine
+    }
+
+    private static let jsonSubjectKeys = [
+        "command", "cmd", "file_path", "path", "filePath", "url", "query", "pattern", "description",
+    ]
+
+    /// First readable field of a JSON tool input, or nil.
+    static func jsonSubject(_ json: String) -> String? {
+        guard let data = json.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            // Clipped JSON: pull the first `"key":"value"` pair by hand.
+            for key in jsonSubjectKeys {
+                let pattern = "\"\(key)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)"
+                if let range = json.range(of: pattern, options: .regularExpression) {
+                    let match = String(json[range])
+                    if let quote = match.range(of: ":") {
+                        let value = match[quote.upperBound...]
+                            .trimmingCharacters(in: CharacterSet(charactersIn: " \""))
+                        return value.isEmpty ? nil : value.replacingOccurrences(of: "\\n", with: "\n")
+                    }
+                }
+            }
+            return nil
+        }
+        for key in jsonSubjectKeys {
+            if let value = object[key] as? String, !value.isEmpty {
+                return value
+            }
+        }
+        return nil
     }
 
     static func currentToolDisplayName(for toolName: String) -> String {

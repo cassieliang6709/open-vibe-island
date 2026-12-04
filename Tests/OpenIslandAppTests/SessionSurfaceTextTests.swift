@@ -19,5 +19,8 @@ struct SessionSurfaceTextTests {
         #expect(AgentSession.runningSubject(toolName: "Edit", preview: "/a/b/AppModel.swift") == "AppModel.swift")
         #expect(AgentSession.runningSubject(toolName: "Bash", preview: "\nswift build\nswift test") == "swift build")
         #expect(AgentSession.runningVerbKey(for: "mcp__x") == nil)
+        #expect(AgentSession.runningSubject(toolName: "mcp__x", preview: "{observe: false}") == nil)
+        #expect(AgentSession.runningSubject(toolName: "Bash", preview: #"{"command":"git status","timeout":5}"#) == "git status")
+        #expect(AgentSession.runningSubject(toolName: "Bash", preview: #"{"command":"body='Correction: the 68/120"#) == "body='Correction: the 68/120")
     }
 }

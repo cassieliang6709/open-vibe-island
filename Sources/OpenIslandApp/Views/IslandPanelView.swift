@@ -587,10 +587,14 @@ struct IslandPanelView: View {
                     sessionPanelHeader(referenceDate: referenceDate)
 
                     ScrollView(.vertical) {
-                        sessionRowsContent(referenceDate: referenceDate)
+                        sessionRowsContent(referenceDate: referenceDate, pinsFoldHeader: true)
                     }
                     .scrollIndicators(.hidden)
                     .scrollBounceBehavior(.basedOnSize)
+
+                    // Pinned outside the scroll view: row height estimates
+                    // run short, which would push it out of sight.
+                    completedFoldHeader
 
                     sessionPanelFooter
                 }
@@ -665,7 +669,7 @@ struct IslandPanelView: View {
     }
 
     @ViewBuilder
-    private func sessionRowsContent(referenceDate: Date) -> some View {
+    private func sessionRowsContent(referenceDate: Date, pinsFoldHeader: Bool = false) -> some View {
         waitingOnYouSection(referenceDate: referenceDate)
 
         ForEach(model.islandUnfoldedSections) { section in
@@ -680,7 +684,10 @@ struct IslandPanelView: View {
             }
         }
 
-        completedFoldSection(referenceDate: referenceDate)
+        if !pinsFoldHeader {
+            completedFoldHeader
+        }
+        completedFoldRows(referenceDate: referenceDate)
     }
 
     private func sessionRow(_ session: AgentSession, referenceDate: Date) -> some View {
@@ -703,34 +710,35 @@ struct IslandPanelView: View {
         )
     }
 
-    /// "Done N" line; click to show or hide the finished sessions under it.
+    /// "Done N" line; click to show or hide the finished sessions.
     @ViewBuilder
-    private func completedFoldSection(referenceDate: Date) -> some View {
-        let folded = model.islandFoldedCompletedSessions
-        if !folded.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                Button {
-                    model.showsFoldedCompletedSessions.toggle()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: model.showsFoldedCompletedSessions ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 9, weight: .semibold))
-                        Text(model.lang.t("island.completedFold", folded.count))
-                            .font(.system(size: 11.5, weight: .medium))
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(.white.opacity(0.45))
-                    .padding(.horizontal, sessionListSideInset)
-                    .frame(height: Self.completedFoldRowHeight)
-                    .contentShape(Rectangle())
+    private var completedFoldHeader: some View {
+        let count = model.islandFoldedCompletedSessions.count
+        if count > 0 {
+            Button {
+                model.showsFoldedCompletedSessions.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: model.showsFoldedCompletedSessions ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                    Text(model.lang.t("island.completedFold", count))
+                        .font(.system(size: 11.5, weight: .medium))
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
+                .foregroundStyle(.white.opacity(0.45))
+                .padding(.horizontal, sessionListSideInset)
+                .frame(height: Self.completedFoldRowHeight)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
 
-                if model.showsFoldedCompletedSessions {
-                    ForEach(folded) { session in
-                        sessionRow(session, referenceDate: referenceDate)
-                    }
-                }
+    @ViewBuilder
+    private func completedFoldRows(referenceDate: Date) -> some View {
+        if model.showsFoldedCompletedSessions {
+            ForEach(model.islandFoldedCompletedSessions) { session in
+                sessionRow(session, referenceDate: referenceDate)
             }
         }
     }
