@@ -13,13 +13,12 @@ public protocol ClaudeCredentialStore: Sendable {
 /// so going through it avoids an access prompt for Open Island.
 public struct KeychainClaudeCredentialStore: ClaudeCredentialStore {
     public static let serviceName = "Claude Code-credentials"
-    private static let securityPath = "/usr/bin/security"
     private static let itemNotFoundExitStatus: Int32 = 44
 
     public init() {}
 
     public func readRaw() throws -> Data? {
-        let result = try Self.runSecurity(
+        let result = try SecurityCLI.run(
             arguments: ["find-generic-password", "-s", Self.serviceName, "-w"]
         )
         if result.status == Self.itemNotFoundExitStatus {
@@ -37,18 +36,25 @@ public struct KeychainClaudeCredentialStore: ClaudeCredentialStore {
     public func writeRaw(_ data: Data) throws {
         let hex = data.map { String(format: "%02x", $0) }.joined()
         let command = "add-generic-password -U -a \"\(NSUserName())\" -s \"\(Self.serviceName)\" -X \"\(hex)\"\n"
-        let result = try Self.runSecurity(arguments: ["-i"], standardInput: Data(command.utf8))
+        let result = try SecurityCLI.run(arguments: ["-i"], standardInput: Data(command.utf8))
         guard result.status == 0 else {
             throw ClaudeUsageFetchError.keychain(status: result.status)
         }
     }
+}
 
-    private static func runSecurity(
+/// Runs `/usr/bin/security`. Claude Code and Antigravity both store their
+/// logins through it, so their Keychain items trust this binary and reading
+/// them here raises no access prompt.
+enum SecurityCLI {
+    static let path = "/usr/bin/security"
+
+    static func run(
         arguments: [String],
         standardInput: Data? = nil
     ) throws -> (status: Int32, output: String) {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: securityPath)
+        process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         let outputPipe = Pipe()
         process.standardOutput = outputPipe

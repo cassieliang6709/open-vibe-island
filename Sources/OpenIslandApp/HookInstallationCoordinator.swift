@@ -36,6 +36,7 @@ final class HookInstallationCoordinator {
     var claudeStatusLineStatus: ClaudeStatusLineInstallationStatus?
     var claudeUsageSnapshot: ClaudeUsageSnapshot?
     var codexUsageSnapshot: CodexUsageSnapshot?
+    var antigravityUsageSnapshot: AntigravityUsageSnapshot?
     var hooksBinaryURL: URL?
     var isCodexSetupBusy = false
     var isClaudeHookSetupBusy = false
@@ -122,6 +123,9 @@ final class HookInstallationCoordinator {
 
     @ObservationIgnored
     private var claudeUsagePollTask: Task<Void, Never>?
+
+    @ObservationIgnored
+    private var antigravityUsagePollTask: Task<Void, Never>?
 
     /// The usage endpoint is rate limited; quotas move slowly anyway.
     private nonisolated static let claudeUsagePollInterval: Duration = .seconds(300)
@@ -1508,6 +1512,31 @@ final class HookInstallationCoordinator {
 
     private func reportStatus(_ message: String) {
         onStatusMessage?(message)
+    }
+
+    /// Polls Antigravity's model quotas. A nil result (no login, or a token
+    /// Antigravity has stopped refreshing) clears the chip instead of leaving
+    /// stale numbers on screen.
+    func startAntigravityUsagePollingIfNeeded() {
+        guard antigravityUsagePollTask == nil else { return }
+
+        antigravityUsagePollTask = Task.detached(priority: .utility) { [weak self] in
+            let fetcher = AntigravityUsageFetcher.live()
+
+            while !Task.isCancelled {
+                do {
+                    let snapshot = try await fetcher.fetch()
+                    await self?.setAntigravityUsageSnapshot(snapshot)
+                } catch {
+                    await self?.reportStatus("Failed to fetch Antigravity usage: \(error)")
+                }
+                try? await Task.sleep(for: Self.claudeUsagePollInterval)
+            }
+        }
+    }
+
+    private func setAntigravityUsageSnapshot(_ snapshot: AntigravityUsageSnapshot?) {
+        antigravityUsageSnapshot = snapshot?.isEmpty == false ? snapshot : nil
     }
 
     func startCodexUsageMonitoringIfNeeded() {

@@ -981,6 +981,23 @@ struct IslandPanelView: View {
             }
         }
 
+        if let snapshot = model.antigravityUsageSnapshot {
+            providers.append(
+                UsageProviderPresentation(
+                    id: "antigravity",
+                    title: "Antigravity",
+                    windows: snapshot.windows.map { window in
+                        UsageWindowPresentation(
+                            id: "antigravity-\(window.key)",
+                            label: window.label,
+                            usedPercentage: window.usedPercentage,
+                            resetsAt: window.resetsAt
+                        )
+                    }
+                )
+            )
+        }
+
         return providers
     }
 
@@ -1219,6 +1236,8 @@ private struct UsageProviderPresentation: Identifiable {
             "Cl"
         case "codex":
             "Cx"
+        case "antigravity":
+            "Ag"
         default:
             String(title.prefix(2))
         }
