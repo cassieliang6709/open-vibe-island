@@ -381,3 +381,41 @@ struct AgentSessionPresentationTests {
             == HookHealthReport.Agent.allCases.count)
     }
 }
+
+struct CurrentCommandLineTextTests {
+    private func codexSession(tool: String?, preview: String?) -> AgentSession {
+        AgentSession(
+            id: "session-1",
+            title: "Codex · worktree",
+            tool: .codex,
+            origin: .live,
+            attachmentState: .attached,
+            phase: .running,
+            summary: "Running.",
+            updatedAt: Date(timeIntervalSince1970: 10_000),
+            codexMetadata: CodexSessionMetadata(currentTool: tool, currentCommandPreview: preview)
+        )
+    }
+
+    @Test
+    func shellToolsKeepThePromptPrefix() {
+        #expect(codexSession(tool: "exec_command", preview: "swift test").currentCommandLineText == "$ swift test")
+        #expect(codexSession(tool: "Bash", preview: "ls").currentCommandLineText == "$ ls")
+    }
+
+    @Test
+    func otherToolsShowTheirNameInsteadOfAPrompt() {
+        #expect(codexSession(tool: "web_search", preview: "notch size").currentCommandLineText == "Search · notch size")
+    }
+
+    @Test
+    func jsonArgumentsCollapseToTheToolName() {
+        let session = codexSession(tool: "mcp__ccd_turn__wrap_up", preview: #"{"recap":"done"}"#)
+        #expect(session.currentCommandLineText == AgentSession.currentToolDisplayName(for: "mcp__ccd_turn__wrap_up"))
+    }
+
+    @Test
+    func missingPreviewHasNoLine() {
+        #expect(codexSession(tool: "exec_command", preview: nil).currentCommandLineText == nil)
+    }
+}

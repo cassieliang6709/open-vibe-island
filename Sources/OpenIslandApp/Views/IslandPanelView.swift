@@ -1960,17 +1960,16 @@ private struct IslandSessionRow: View {
     }
 
     private var commandPreviewText: String {
-        let preview = session.currentCommandPreviewText?.trimmedForNotificationCard
-        if let preview, !preview.isEmpty {
-            return "$ \(preview)"
+        if let line = session.currentCommandLineText?.trimmedForNotificationCard, !line.isEmpty {
+            return line
         }
         return session.permissionRequest?.summary.trimmedForNotificationCard ?? session.summary.trimmedForNotificationCard
     }
 
     private var runningDetailText: String? {
-        if let preview = session.currentCommandPreviewText?.trimmedForNotificationCard,
-           !preview.isEmpty {
-            return "$ \(preview)"
+        if let line = session.currentCommandLineText?.trimmedForNotificationCard,
+           !line.isEmpty {
+            return line
         }
 
         if let activity = session.spotlightActivityLineText?.trimmedForNotificationCard,

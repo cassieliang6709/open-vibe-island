@@ -377,6 +377,32 @@ extension AgentSession {
         return "\(label) \(preview)"
     }
 
+    /// Tools whose preview is a shell command line.
+    static let shellToolNames: Set<String> = [
+        "Bash", "exec_command", "shell", "local_shell", "local_shell_call", "run_shell_command",
+    ]
+
+    /// The running tool as one line: `$ <command>` for shells, otherwise the
+    /// tool name and its main argument. Raw JSON arguments are dropped, since
+    /// a wall of `{...}` tells the reader nothing at a glance.
+    var currentCommandLineText: String? {
+        guard let preview = currentCommandPreviewText?.trimmedForSurface,
+              !preview.isEmpty else {
+            return nil
+        }
+        guard let tool = currentToolName?.trimmedForSurface,
+              !tool.isEmpty,
+              !Self.shellToolNames.contains(tool) else {
+            return "$ \(preview)"
+        }
+
+        let label = Self.currentToolDisplayName(for: tool)
+        if preview.hasPrefix("{") || preview.hasPrefix("[") {
+            return label
+        }
+        return "\(label) · \(preview)"
+    }
+
     var displayCurrentToolName: String? {
         guard let currentTool = currentToolName?.trimmedForSurface,
               !currentTool.isEmpty else {
