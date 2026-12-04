@@ -1003,8 +1003,7 @@ struct IslandPanelView: View {
             )
         }
 
-        // Quiet by default: a provider only appears once it nears its limit.
-        return providers.filter { $0.peakUsedPercentage >= usageAlertThreshold }
+        return providers
     }
 
     private func splitUsageProviders(
@@ -1240,9 +1239,6 @@ private struct UsageChipLayout {
     /// full breakdown left to the hover tooltip.
     var usesBrandDot = false
 }
-
-/// Usage stays hidden below this percentage so it does not pull attention.
-private let usageAlertThreshold: Double = 80
 
 private struct UsageProviderPresentation: Identifiable {
     let id: String
