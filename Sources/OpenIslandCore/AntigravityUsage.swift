@@ -75,6 +75,7 @@ public struct AntigravityUsageFetcher: Sendable {
         request.httpMethod = "POST"
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(Self.userAgent(), forHTTPHeaderField: "User-Agent")
         request.httpBody = Data("{}".utf8)
         request.timeoutInterval = 20
 
@@ -83,6 +84,12 @@ public struct AntigravityUsageFetcher: Sendable {
             throw ClaudeUsageFetchError.httpStatus(response.statusCode)
         }
         return try Self.snapshot(fromModelsResponse: data)
+    }
+
+    /// Cloud Code rejects requests that do not identify as Antigravity.
+    static func userAgent(appURL: URL = URL(fileURLWithPath: "/Applications/Antigravity.app")) -> String {
+        let version = Bundle(url: appURL)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        return "antigravity/\(version ?? "1.0.0") darwin/arm64"
     }
 
     static func snapshot(fromModelsResponse data: Data) throws -> AntigravityUsageSnapshot {

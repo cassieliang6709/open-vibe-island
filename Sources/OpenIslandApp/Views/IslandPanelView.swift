@@ -369,8 +369,12 @@ struct IslandPanelView: View {
         if usesNotchAwareOpenedHeader {
             GeometryReader { geometry in
                 let providers = openedUsageProviders
-                let providerGroups = splitUsageProviders(providers)
                 let metrics = openedHeaderMetrics(for: geometry.size.width)
+                // With no room beside the buttons, keep every provider in the
+                // left lane rather than dropping the right-hand ones.
+                let providerGroups = metrics.rightUsageWidth > 0
+                    ? splitUsageProviders(providers)
+                    : (left: providers, right: [])
 
                 HStack(spacing: 0) {
                     usageLaneView(providerGroups.left, alignment: .leading)

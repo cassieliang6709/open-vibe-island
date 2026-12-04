@@ -52,6 +52,7 @@ struct AntigravityUsageTests {
         #expect(request.url == AntigravityUsageFetcher.modelsURL)
         #expect(request.httpMethod == "POST")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer agy-token")
+        #expect(request.value(forHTTPHeaderField: "User-Agent")?.hasPrefix("antigravity/") == true)
     }
 
     @Test
@@ -78,6 +79,12 @@ struct AntigravityUsageTests {
         #expect(AntigravityKeychainToken.validAccessToken(fromKeychainValue: valid, now: now) == "ya29.test")
         #expect(AntigravityKeychainToken.validAccessToken(fromKeychainValue: expired, now: now) == nil)
         #expect(AntigravityKeychainToken.validAccessToken(fromKeychainValue: "go-keyring-base64:not-base64", now: now) == nil)
+    }
+
+    @Test
+    func userAgentFallsBackWhenAntigravityIsMissing() {
+        let missing = URL(fileURLWithPath: "/nonexistent/Antigravity.app")
+        #expect(AntigravityUsageFetcher.userAgent(appURL: missing) == "antigravity/1.0.0 darwin/arm64")
     }
 
     private func keychainValue(expiry: String) -> String {
