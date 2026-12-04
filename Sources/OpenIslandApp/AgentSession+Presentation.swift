@@ -110,8 +110,33 @@ extension AgentSession {
         return "\(jumpTarget.terminalApp) · \(jumpTarget.workspaceName)"
     }
 
+    /// Host app shown next to the agent badge. Hidden when the host is the
+    /// agent's own desktop app (Claude in Claude.app), which the agent badge
+    /// already says via `isHostedInOwnDesktopApp`.
     var spotlightTerminalBadge: String? {
-        jumpTarget?.terminalApp
+        guard let host = hostAppDisplayName, !isHostedInOwnDesktopApp else {
+            return nil
+        }
+        return host
+    }
+
+    var isHostedInOwnDesktopApp: Bool {
+        guard let host = hostAppDisplayName?.lowercased() else { return false }
+        let agentNames = [tool.displayName, tool.shortName]
+            .map { $0.lowercased() }
+            + (tool == .claudeCode ? ["claude"] : [])
+        return agentNames.contains { $0 == host || $0.hasPrefix(host + " ") }
+    }
+
+    private var hostAppDisplayName: String? {
+        guard var name = jumpTarget?.terminalApp.trimmedForSurface, !name.isEmpty,
+              name != "Unknown" else {
+            return nil
+        }
+        if name.lowercased().hasSuffix(".app") {
+            name = String(name.dropLast(4))
+        }
+        return name
     }
 
     var spotlightWorkspaceName: String {
@@ -386,6 +411,47 @@ extension AgentSession {
         return Self.currentToolDisplayName(for: currentTool)
     }
 
+    /// Localization key for a plain-language verb describing what the tool
+    /// is doing, or nil when the tool has no friendlier name.
+    static func runningVerbKey(for toolName: String) -> String? {
+        switch toolName {
+        case "Bash", "exec_command", "run_command", "run_shell_command", "shell", "write_stdin":
+            return "island.running.command"
+        case "Edit", "MultiEdit", "Write", "NotebookEdit", "apply_patch", "write_file",
+             "replace", "edit_file", "write_to_file", "replace_file_content":
+            return "island.running.edit"
+        case "Read", "read_file", "view_file", "read_many_files", "view_image":
+            return "island.running.read"
+        case "Grep", "Glob", "LS", "grep_search", "find_by_name", "list_dir",
+             "list_directory", "glob", "search_file_content", "codebase_search":
+            return "island.running.search"
+        case "WebFetch", "WebSearch", "web_fetch", "web_search", "google_web_search", "read_url_content":
+            return "island.running.web"
+        case "Task", "Agent", "spawn_agent":
+            return "island.running.subagent"
+        default:
+            return nil
+        }
+    }
+
+    /// Short object of the running tool: a file name for file tools, the
+    /// first line of the command otherwise.
+    static func runningSubject(toolName: String, preview: String?) -> String? {
+        guard let firstLine = preview?
+            .split(whereSeparator: \.isNewline)
+            .map({ $0.trimmingCharacters(in: .whitespaces) })
+            .first(where: { !$0.isEmpty })
+        else {
+            return nil
+        }
+        if runningVerbKey(for: toolName) == "island.running.edit"
+            || runningVerbKey(for: toolName) == "island.running.read",
+           firstLine.contains("/"), !firstLine.contains(" ") {
+            return (firstLine as NSString).lastPathComponent
+        }
+        return firstLine
+    }
+
     static func currentToolDisplayName(for toolName: String) -> String {
         switch toolName {
         case "exec_command":
@@ -434,22 +500,43 @@ extension AgentSession {
     }
 
     private var initialPromptText: String? {
-        let prompt = initialUserPromptText?.trimmedForSurface
-        guard let prompt, !prompt.isEmpty else {
-            return nil
-        }
-
-        return prompt
+        Self.surfacePromptText(initialUserPromptText)
     }
 
     private var latestPromptText: String? {
-        let prompt = latestUserPromptText?.trimmedForSurface
-        guard let prompt, !prompt.isEmpty else {
-            return nil
-        }
-
-        return prompt
+        Self.surfacePromptText(latestUserPromptText)
     }
+
+    /// What the user actually typed, for one-line previews. Hosts such as the
+    /// Claude desktop app prepend machine-written context to every prompt
+    /// (`<system-reminder>…</system-reminder>`, `<desktop-app-activity …>`),
+    /// which would otherwise make every row start with the same tag.
+    static func surfacePromptText(_ raw: String?) -> String? {
+        guard var text = raw else { return nil }
+        text = text.replacingOccurrences(
+            of: injectedBlockPattern,
+            with: " ",
+            options: .regularExpression
+        )
+        // A preview clipped mid-block leaves an opening tag with no closer.
+        if let range = text.range(of: unclosedInjectedTagPattern, options: .regularExpression) {
+            text.removeSubrange(range.lowerBound...)
+        }
+        text = text.replacingOccurrences(of: attachmentLinePattern, with: " ", options: .regularExpression)
+        let collapsed = text
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+        return collapsed.isEmpty ? nil : collapsed
+    }
+
+    /// Tag names with `-` or `_` (system-reminder, desktop-app-activity,
+    /// local-command-stdout, ide_selection, pasted_content…) are written by
+    /// tools, not people; plain HTML like `<div>` is left alone.
+    private static let injectedBlockPattern =
+        #"<([A-Za-z][A-Za-z0-9]*[-_][A-Za-z0-9_-]*)\b[^>]*>[\s\S]*?</\1>"#
+    private static let unclosedInjectedTagPattern =
+        #"<[A-Za-z][A-Za-z0-9]*[-_][A-Za-z0-9_-]*\b[^>]*>"#
+    private static let attachmentLinePattern = #"\[(Image|File|Attachment):[^\]]*\]"#
 
     private var prefersLivePromptHeadline: Bool {
         isProcessAlive || phase == .running || phase.requiresAttention

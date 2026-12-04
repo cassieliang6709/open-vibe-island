@@ -102,22 +102,32 @@ private struct WaitingOnYouRow: View {
     }
 
     private var title: String {
-        let workspace = session.spotlightWorkspaceName
-        guard !workspace.isEmpty, workspace != "/" else {
-            return session.tool.displayName
-        }
-        return "\(session.tool.displayName) · \(workspace)"
+        session.waitingOnYouTitle
     }
 
-    /// The closing line of the agent's message, where the question sits.
     private var question: String? {
-        guard let message = session.completionAssistantMessageText else { return nil }
+        session.waitingOnYouQuestionLine
+    }
+}
+
+extension AgentSession {
+    /// The closing line of the agent's message, where the question sits.
+    var waitingOnYouQuestionLine: String? {
+        guard let message = completionAssistantMessageText else { return nil }
         let lines = message
             .split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
         guard let last = lines.last else { return nil }
         return last.replacingOccurrences(of: "**", with: "")
+    }
+
+    var waitingOnYouTitle: String {
+        let workspace = spotlightWorkspaceName
+        guard !workspace.isEmpty, workspace != "/" else {
+            return tool.displayName
+        }
+        return "\(tool.displayName) · \(workspace)"
     }
 }
 

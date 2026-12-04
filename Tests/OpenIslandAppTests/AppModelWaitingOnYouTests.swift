@@ -55,3 +55,53 @@ struct AppModelWaitingOnYouTests {
         #expect(model.state.session(id: "b")?.isSessionEnded == false)
     }
 }
+
+@MainActor
+@Suite(.serialized)
+struct AppModelWaitingOnYouDiaryTests {
+    @Test
+    func writesOpenQuestionsIntoTodaysNoteOnceAfterNine() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("oi-diary-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let defaults = UserDefaults.standard
+        defaults.set(dir.path, forKey: AppModel.waitingOnYouDiaryDirectoryKey)
+        defaults.removeObject(forKey: AppModel.waitingOnYouDiaryLastDayKey)
+        defaults.removeObject(forKey: AppModel.waitingOnYouDefaultsKey)
+        defer {
+            defaults.removeObject(forKey: AppModel.waitingOnYouDiaryDirectoryKey)
+            defaults.removeObject(forKey: AppModel.waitingOnYouDiaryLastDayKey)
+        }
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        let asked = calendar.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 18))!
+        let evening = calendar.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 21, minute: 1))!
+        let note = dir.appendingPathComponent("2026-12-04.md")
+        try "## 随手记\n\n## 今日待办\n\n- [ ] 事情\n\n## 今日完成\n".write(to: note, atomically: true, encoding: .utf8)
+
+        let model = AppModel()
+        model.state = SessionState(sessions: [
+            AgentSession(
+                id: "q", title: "Claude · repo", tool: .claudeCode, phase: .completed,
+                summary: "", updatedAt: asked,
+                claudeMetadata: ClaudeSessionMetadata(lastAssistantMessage: "要不要合并？")
+            ),
+        ])
+        model.refreshWaitingOnYou(now: asked)
+
+        let early = calendar.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 20))!
+        model.writeWaitingOnYouDiaryIfDue(now: early, calendar: calendar)
+        #expect(try String(contentsOf: note, encoding: .utf8).contains("等你回复") == false)
+
+        model.writeWaitingOnYouDiaryIfDue(now: evening, calendar: calendar)
+        let written = try String(contentsOf: note, encoding: .utf8)
+        #expect(written.contains("- [ ] Claude Code · repo：要不要合并？（等了 "), "\(written)")
+        #expect(written.hasPrefix("## 随手记\n\n## 今日待办"))
+
+        // Once per day: later ticks leave the note alone.
+        try "## 今日待办\n".write(to: note, atomically: true, encoding: .utf8)
+        model.writeWaitingOnYouDiaryIfDue(now: evening.addingTimeInterval(600), calendar: calendar)
+        #expect(try String(contentsOf: note, encoding: .utf8) == "## 今日待办\n")
+    }
+}

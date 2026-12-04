@@ -532,10 +532,12 @@ final class OverlayPanelController {
     private func openedContentHeight(for model: AppModel) -> CGFloat {
         let now = Date.now
         let visibleSessions = openedVisibleSessions(
-            sessions: model.islandListSessions
+            sessions: model.islandRowSessions
         )
+        let foldRowHeight: CGFloat = model.islandFoldedCompletedSessions.isEmpty
+            ? 0 : IslandPanelView.completedFoldRowHeight
 
-        if visibleSessions.isEmpty {
+        if visibleSessions.isEmpty && foldRowHeight == 0 {
             return Self.openedEmptyStateHeight
         }
 
@@ -570,7 +572,7 @@ final class OverlayPanelController {
 
         let rowsHeight = rowHeights.reduce(CGFloat.zero, +)
         let spacingHeight = CGFloat(max(0, rowHeights.count - 1)) * Self.openedRowSpacing
-        let listHeight = rowsHeight + spacingHeight
+        let listHeight = rowsHeight + spacingHeight + foldRowHeight
         // Cap to match AutoHeightScrollView's maxHeight in IslandPanelView.
         let cappedListHeight = min(listHeight, Self.maxSessionListHeight)
         return cappedListHeight + Self.openedContentVerticalInsets

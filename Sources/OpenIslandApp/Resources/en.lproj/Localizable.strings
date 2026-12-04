@@ -204,6 +204,14 @@
 "island.section.justDone" = "Just done";
 "island.section.idle" = "Idle";
 "island.showAll" = "Show all %lld sessions";
+"island.running.command" = "Running";
+"island.running.edit" = "Editing";
+"island.running.read" = "Reading";
+"island.running.search" = "Searching";
+"island.running.web" = "Browsing";
+"island.running.subagent" = "Subagent";
+"island.badge.desktop" = "%@ app";
+"island.completedFold" = "Done %lld";
 "island.waitingOnYou.title" = "Waiting on you";
 "island.waitingOnYou.jump" = "Jump back";
 "island.waitingOnYou.snooze" = "Tomorrow";

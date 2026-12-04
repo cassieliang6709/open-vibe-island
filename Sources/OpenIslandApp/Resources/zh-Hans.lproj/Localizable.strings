@@ -204,6 +204,14 @@
 "island.section.justDone" = "刚完成";
 "island.section.idle" = "空闲";
 "island.showAll" = "显示全部 %lld 个会话";
+"island.running.command" = "运行命令";
+"island.running.edit" = "编辑";
+"island.running.read" = "读取";
+"island.running.search" = "搜索";
+"island.running.web" = "访问网页";
+"island.running.subagent" = "子任务";
+"island.badge.desktop" = "%@ 桌面";
+"island.completedFold" = "已完成 %lld";
 "island.waitingOnYou.title" = "等你回复";
 "island.waitingOnYou.jump" = "跳回";
 "island.waitingOnYou.snooze" = "明天再说";

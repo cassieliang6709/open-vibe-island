@@ -25,6 +25,7 @@ extension AppModel {
                 guard let self else { return }
                 self.refreshWaitingOnYou()
                 self.ringWaitingOnYouReminderIfDue()
+                self.writeWaitingOnYouDiaryIfDue()
             }
         }
         refreshWaitingOnYou()
@@ -72,6 +73,58 @@ extension AppModel {
         persistWaitingOnYouTracker()
         guard due.contains(where: waitingOnYouSessionIDs.contains) else { return }
         NotificationSoundService.playNotification(isMuted: isSoundMuted)
+    }
+
+    // MARK: - Nightly diary
+
+    static let waitingOnYouDiaryLastDayKey = "feature.waitingOnYou.diaryLastWrittenDay"
+    /// Optional override of the daily-notes folder (`defaults write`).
+    static let waitingOnYouDiaryDirectoryKey = "feature.waitingOnYou.diaryDirectory"
+    static let waitingOnYouDiaryHour = 21
+
+    static var waitingOnYouDiaryDirectory: URL {
+        if let custom = UserDefaults.standard.string(forKey: waitingOnYouDiaryDirectoryKey),
+           !custom.isEmpty {
+            return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Mobile Documents/iCloud~md~obsidian/Documents/Cassie Life Archive/06 日记", isDirectory: true)
+    }
+
+    /// Once a day from 21:00, lists still-open questions under today's
+    /// `## 今日待办`. Skips days whose note does not exist yet rather than
+    /// creating one.
+    func writeWaitingOnYouDiaryIfDue(now: Date = .now, calendar: Calendar = .current) {
+        guard calendar.component(.hour, from: now) >= Self.waitingOnYouDiaryHour else { return }
+        let day = Self.diaryDayString(now, calendar: calendar)
+        let defaults = UserDefaults.standard
+        guard defaults.string(forKey: Self.waitingOnYouDiaryLastDayKey) != day else { return }
+
+        let note = Self.waitingOnYouDiaryDirectory.appendingPathComponent("\(day).md")
+        guard let text = try? String(contentsOf: note, encoding: .utf8) else { return }
+
+        let items = waitingOnYouTracker.openSessionIDs(now: now).compactMap { id -> String? in
+            guard let session = state.session(id: id),
+                  let askedAt = waitingOnYouTracker.askedAt(sessionID: id) else { return nil }
+            return WaitingOnYouDiary.itemLine(
+                title: session.waitingOnYouTitle,
+                question: session.waitingOnYouQuestionLine,
+                waitedHours: Int(now.timeIntervalSince(askedAt) / 3_600)
+            )
+        }
+        if let merged = WaitingOnYouDiary.merge(note: text, items: items) {
+            do {
+                try merged.write(to: note, atomically: true, encoding: .utf8)
+            } catch {
+                return
+            }
+        }
+        defaults.set(day, forKey: Self.waitingOnYouDiaryLastDayKey)
+    }
+
+    private static func diaryDayString(_ date: Date, calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
     private func persistWaitingOnYouTracker() {

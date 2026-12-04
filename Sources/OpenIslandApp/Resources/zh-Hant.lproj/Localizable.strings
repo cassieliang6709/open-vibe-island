@@ -204,6 +204,14 @@
 "island.section.justDone" = "剛完成";
 "island.section.idle" = "閒置";
 "island.showAll" = "顯示全部 %lld 個工作階段";
+"island.running.command" = "執行命令";
+"island.running.edit" = "編輯";
+"island.running.read" = "讀取";
+"island.running.search" = "搜尋";
+"island.running.web" = "瀏覽網頁";
+"island.running.subagent" = "子任務";
+"island.badge.desktop" = "%@ 桌面";
+"island.completedFold" = "已完成 %lld";
 "island.waitingOnYou.title" = "等你回覆";
 "island.waitingOnYou.jump" = "跳回";
 "island.waitingOnYou.snooze" = "明天再說";

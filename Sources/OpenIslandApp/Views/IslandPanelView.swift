@@ -642,35 +642,7 @@ struct IslandPanelView: View {
                     .buttonStyle(.plain)
                 }
             } else {
-                waitingOnYouSection(referenceDate: referenceDate)
-
-                ForEach(sectionsExcludingWaitingOnYou) { section in
-                    VStack(alignment: .leading, spacing: 0) {
-                        if model.islandSessionGroup != .none {
-                            sessionSectionHeader(section)
-                        }
-
-                        ForEach(section.sessions) { session in
-                            IslandSessionRow(
-                                session: session,
-                                referenceDate: referenceDate,
-                                stateIndicator: model.islandSessionStateIndicator,
-                                completedStaleThreshold: model.completedStaleThreshold.seconds,
-                                isActionable: session.phase.requiresAttention || session.id == actionableSessionID,
-                                useDrawingGroup: model.notchStatus == .opened,
-                                isInteractive: model.notchStatus == .opened,
-                                sideInset: sessionListSideInset,
-                                lang: model.lang,
-                                onApprove: { model.approvePermission(for: session.id, action: $0) },
-                                onAnswer: { model.answerQuestion(for: session.id, answer: $0) },
-                                onReply: TerminalTextSender.canReply(to: session, enabled: model.completionReplyEnabled)
-                                    ? { model.replyToSession(session, text: $0) } : nil,
-                                onJump: { model.jumpToSession(session) },
-                                onDismiss: session.isRemote ? { model.dismissSession(session.id) } : nil
-                            )
-                        }
-                    }
-                }
+                sessionRowsContent(referenceDate: referenceDate)
             }
 
             if !isNotificationMode {
@@ -696,34 +668,74 @@ struct IslandPanelView: View {
     private func sessionRowsContent(referenceDate: Date) -> some View {
         waitingOnYouSection(referenceDate: referenceDate)
 
-        ForEach(sectionsExcludingWaitingOnYou) { section in
+        ForEach(model.islandUnfoldedSections) { section in
             VStack(alignment: .leading, spacing: 0) {
                 if model.islandSessionGroup != .none {
                     sessionSectionHeader(section)
                 }
 
                 ForEach(section.sessions) { session in
-                    IslandSessionRow(
-                        session: session,
-                        referenceDate: referenceDate,
-                        stateIndicator: model.islandSessionStateIndicator,
-                        completedStaleThreshold: model.completedStaleThreshold.seconds,
-                        isActionable: session.phase.requiresAttention || session.id == actionableSessionID,
-                        useDrawingGroup: model.notchStatus == .opened,
-                        isInteractive: model.notchStatus == .opened,
-                        sideInset: sessionListSideInset,
-                        lang: model.lang,
-                        onApprove: { model.approvePermission(for: session.id, action: $0) },
-                        onAnswer: { model.answerQuestion(for: session.id, answer: $0) },
-                        onReply: TerminalTextSender.canReply(to: session, enabled: model.completionReplyEnabled)
-                            ? { model.replyToSession(session, text: $0) } : nil,
-                        onJump: { model.jumpToSession(session) },
-                        onDismiss: session.isRemote ? { model.dismissSession(session.id) } : nil
-                    )
+                    sessionRow(session, referenceDate: referenceDate)
+                }
+            }
+        }
+
+        completedFoldSection(referenceDate: referenceDate)
+    }
+
+    private func sessionRow(_ session: AgentSession, referenceDate: Date) -> some View {
+        IslandSessionRow(
+            session: session,
+            referenceDate: referenceDate,
+            stateIndicator: model.islandSessionStateIndicator,
+            completedStaleThreshold: model.completedStaleThreshold.seconds,
+            isActionable: session.phase.requiresAttention || session.id == actionableSessionID,
+            useDrawingGroup: model.notchStatus == .opened,
+            isInteractive: model.notchStatus == .opened,
+            sideInset: sessionListSideInset,
+            lang: model.lang,
+            onApprove: { model.approvePermission(for: session.id, action: $0) },
+            onAnswer: { model.answerQuestion(for: session.id, answer: $0) },
+            onReply: TerminalTextSender.canReply(to: session, enabled: model.completionReplyEnabled)
+                ? { model.replyToSession(session, text: $0) } : nil,
+            onJump: { model.jumpToSession(session) },
+            onDismiss: session.isRemote ? { model.dismissSession(session.id) } : nil
+        )
+    }
+
+    /// "Done N" line; click to show or hide the finished sessions under it.
+    @ViewBuilder
+    private func completedFoldSection(referenceDate: Date) -> some View {
+        let folded = model.islandFoldedCompletedSessions
+        if !folded.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    model.showsFoldedCompletedSessions.toggle()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: model.showsFoldedCompletedSessions ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                        Text(model.lang.t("island.completedFold", folded.count))
+                            .font(.system(size: 11.5, weight: .medium))
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(.white.opacity(0.45))
+                    .padding(.horizontal, sessionListSideInset)
+                    .frame(height: Self.completedFoldRowHeight)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if model.showsFoldedCompletedSessions {
+                    ForEach(folded) { session in
+                        sessionRow(session, referenceDate: referenceDate)
+                    }
                 }
             }
         }
     }
+
+    static let completedFoldRowHeight: CGFloat = 32
 
     @ViewBuilder
     private func waitingOnYouSection(referenceDate: Date) -> some View {
@@ -739,18 +751,6 @@ struct IslandPanelView: View {
                 onSnooze: { model.snoozeWaitingOnYou($0) },
                 onDismiss: { model.dismissWaitingOnYou($0) }
             )
-        }
-    }
-
-    /// Regular sections minus sessions already shown under "waiting on you",
-    /// dropping sections that end up empty.
-    private var sectionsExcludingWaitingOnYou: [IslandSessionSection] {
-        let waitingIDs = Set(model.waitingOnYouSessionIDs)
-        guard !waitingIDs.isEmpty else { return model.islandSessionSections }
-        return model.islandSessionSections.compactMap { section in
-            let remaining = section.sessions.filter { !waitingIDs.contains($0.id) }
-            guard !remaining.isEmpty else { return nil }
-            return IslandSessionSection(id: section.id, title: section.title, sessions: remaining)
         }
     }
 
@@ -1312,6 +1312,7 @@ private struct IslandSessionRow: View {
     @State private var isHighlighted = false
     @State private var detailOverride: Bool?
     @State private var replyText: String = ""
+    @State private var isRunningCommandExpanded = false
 
     var body: some View {
         rowBody(referenceDate: referenceDate)
@@ -1564,11 +1565,11 @@ private struct IslandSessionRow: View {
     }
 
     private var notificationCompletedPromptLineText: String? {
-        if let prompt = session.latestUserPromptText?.trimmedForNotificationCard, !prompt.isEmpty {
+        if let prompt = AgentSession.surfacePromptText(session.latestUserPromptText) {
             return "You: \(prompt)"
         }
 
-        if let prompt = session.initialUserPromptText?.trimmedForNotificationCard, !prompt.isEmpty {
+        if let prompt = AgentSession.surfacePromptText(session.initialUserPromptText) {
             return "You: \(prompt)"
         }
 
@@ -1576,6 +1577,11 @@ private struct IslandSessionRow: View {
     }
 
     private var agentBadgeTitle: String {
+        guard session.isHostedInOwnDesktopApp else { return agentBadgeName }
+        return lang.t("island.badge.desktop", agentBadgeName)
+    }
+
+    private var agentBadgeName: String {
         switch session.tool {
         case .claudeCode:
             "claude"
@@ -1722,13 +1728,39 @@ private struct IslandSessionRow: View {
         }
     }
 
+    /// One plain line ("运行命令 · swift build") while an agent works; the
+    /// raw command box only opens on click, since it is rarely read.
     private var runningDetailBody: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let runningDetailText {
-                Text(runningDetailText)
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+        VStack(alignment: .leading, spacing: 6) {
+            if let runningStatusLineText {
+                Button {
+                    isRunningCommandExpanded.toggle()
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(runningStatusLineText)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(V6Palette.paper.opacity(0.66))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        if runningCommandFullText != nil {
+                            Image(systemName: isRunningCommandExpanded ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 8.5, weight: .semibold))
+                                .foregroundStyle(V6Palette.paper.opacity(0.4))
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(runningCommandFullText == nil)
+            }
+
+            if isRunningCommandExpanded, let runningCommandFullText {
+                Text(runningCommandFullText)
+                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.82))
-                    .lineLimit(3)
+                    .lineLimit(12)
+                    .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
@@ -1737,14 +1769,34 @@ private struct IslandSessionRow: View {
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
                             .fill(Color.white.opacity(0.045))
                     )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .strokeBorder(.white.opacity(0.06))
-                    )
             }
         }
         .padding(.vertical, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var runningCommandFullText: String? {
+        guard let preview = session.currentCommandPreviewText?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+            !preview.isEmpty else {
+            return nil
+        }
+        return "$ \(preview)"
+    }
+
+    private var runningStatusLineText: String? {
+        if let toolName = session.currentToolName {
+            let verb = AgentSession.runningVerbKey(for: toolName).map { lang.t($0) }
+                ?? AgentSession.currentToolDisplayName(for: toolName)
+            guard let subject = AgentSession.runningSubject(
+                toolName: toolName,
+                preview: session.currentCommandPreviewText
+            ) else {
+                return verb
+            }
+            return "\(verb) · \(subject)"
+        }
+        return runningDetailText
     }
 
     // MARK: - Approval action area

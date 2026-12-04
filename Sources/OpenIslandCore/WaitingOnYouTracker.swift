@@ -78,6 +78,20 @@ public struct WaitingOnYouTracker: Equatable, Codable, Sendable {
             .map(\.key)
     }
 
+    /// Ids of questions still open after `threshold`, snoozed ones included
+    /// ("tomorrow" is still open), dismissed ones not. Oldest first.
+    public func openSessionIDs(
+        now: Date,
+        threshold: TimeInterval = defaultWaitThreshold
+    ) -> [String] {
+        entries
+            .filter { _, entry in
+                !entry.isDismissed && now.timeIntervalSince(entry.askedAt) >= threshold
+            }
+            .sorted { $0.value.askedAt < $1.value.askedAt }
+            .map(\.key)
+    }
+
     /// Marks and returns sessions that crossed the reminder-sound delay while
     /// still surfaced. Each question rings at most once.
     public mutating func takeSessionsDueForReminderSound(

@@ -62,6 +62,11 @@ final class AppModel {
     var waitingOnYouSessionIDs: [String] = []
     @ObservationIgnored var waitingOnYouTracker = WaitingOnYouTracker()
     @ObservationIgnored var waitingOnYouTickTask: Task<Void, Never>?
+    /// Whether the "Done N" line under the session list is expanded.
+    /// See `AppModel+CompletedFold.swift`.
+    var showsFoldedCompletedSessions = false {
+        didSet { refreshOverlayPlacementIfVisible() }
+    }
 
     /// Monotonic ticket assigned the first time a session ID shows up in the
     /// closed-island's right-slot surfaced set. Drives the grid's display
