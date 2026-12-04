@@ -612,6 +612,7 @@ struct IslandPanelView: View {
             if isNotificationMode, let session = model.activeIslandCardSession {
                 IslandSessionRow(
                     session: session,
+                    desktopTitle: model.claudeDesktopTitle(for: session),
                     referenceDate: referenceDate,
                     stateIndicator: model.islandSessionStateIndicator,
                     completedStaleThreshold: model.completedStaleThreshold.seconds,
@@ -654,6 +655,7 @@ struct IslandPanelView: View {
                         ForEach(section.sessions) { session in
                             IslandSessionRow(
                                 session: session,
+                                desktopTitle: model.claudeDesktopTitle(for: session),
                                 referenceDate: referenceDate,
                                 stateIndicator: model.islandSessionStateIndicator,
                                 completedStaleThreshold: model.completedStaleThreshold.seconds,
@@ -704,6 +706,7 @@ struct IslandPanelView: View {
                 ForEach(section.sessions) { session in
                     IslandSessionRow(
                         session: session,
+                        desktopTitle: model.claudeDesktopTitle(for: session),
                         referenceDate: referenceDate,
                         stateIndicator: model.islandSessionStateIndicator,
                         completedStaleThreshold: model.completedStaleThreshold.seconds,
@@ -1328,6 +1331,8 @@ private enum IslandSessionRowPresentation {
 
 private struct IslandSessionRow: View {
     let session: AgentSession
+    /// The conversation's title in Claude desktop's sidebar, when known.
+    var desktopTitle: String?
     let referenceDate: Date
     var stateIndicator: IslandSessionStateIndicator = .animatedDot
     var completedStaleThreshold: TimeInterval = AgentSession.staleCompletedDisplayThreshold
@@ -1581,6 +1586,9 @@ private struct IslandSessionRow: View {
     }
 
     private var summaryHeadlineText: String {
+        if let desktopTitle {
+            return desktopTitle
+        }
         if presentation == .notification, session.phase == .completed {
             return notificationWorkspaceHeadlineText
         }

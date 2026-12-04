@@ -64,6 +64,12 @@ final class AppModel {
     /// accumulation over time is bounded in practice.
     @ObservationIgnored private var _agentsGridObservedSequence: [String: Int] = [:]
     @ObservationIgnored private var _agentsGridNextTicket: Int = 0
+
+    /// Claude desktop's sidebar titles keyed by Claude Code session ID, so
+    /// rows read the same as the conversation list there.
+    private(set) var claudeDesktopTitles: [String: String] = [:]
+    @ObservationIgnored private let claudeDesktopTitleIndex = ClaudeDesktopTitleIndex()
+    @ObservationIgnored private var claudeDesktopTitlePollTask: Task<Void, Never>?
     var selectedSessionID: String?
     let hooks = HookInstallationCoordinator()
     let overlay = OverlayUICoordinator()
@@ -901,6 +907,27 @@ final class AppModel {
         return pieces.last?.isEmpty == false ? pieces.last! : title
     }
 
+    // MARK: - Claude desktop titles
+
+    func claudeDesktopTitle(for session: AgentSession) -> String? {
+        claudeDesktopTitles[session.id]
+    }
+
+    private func startClaudeDesktopTitlePollingIfNeeded() {
+        guard claudeDesktopTitlePollTask == nil else { return }
+        let index = claudeDesktopTitleIndex
+        claudeDesktopTitlePollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let titles = await Task.detached(priority: .utility) { index.refresh() }.value
+                guard let self else { return }
+                if titles != self.claudeDesktopTitles {
+                    self.claudeDesktopTitles = titles
+                }
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
+    }
+
     // MARK: - v6 closed-island derivation
 
     /// The aggregate UnifiedBars state for the closed island. Waiting beats
@@ -1161,6 +1188,7 @@ final class AppModel {
             hooks.refreshClaudeUsageState()
             hooks.startClaudeUsageMonitoringIfNeeded()
             hooks.startAntigravityUsagePollingIfNeeded()
+            startClaudeDesktopTitlePollingIfNeeded()
             if showCodexUsage {
                 hooks.refreshCodexUsageState()
                 hooks.startCodexUsageMonitoringIfNeeded()
