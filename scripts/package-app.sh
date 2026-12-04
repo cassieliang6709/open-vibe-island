@@ -128,6 +128,8 @@ cat > "$bundle_dir/Contents/Info.plist" <<EOF
     <string>https://raw.githubusercontent.com/Octane0411/open-vibe-island/main/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>${OPEN_ISLAND_EDDSA_PUBLIC_KEY:-3IF8txq9RRNanzE2FNhyGRcwhslTucCcJHpTkpxcgBQ=}</string>
+    <key>OIDisableAutoUpdate</key>
+    <${OPEN_ISLAND_DISABLE_AUTO_UPDATE:-false}/>
 </dict>
 </plist>
 EOF

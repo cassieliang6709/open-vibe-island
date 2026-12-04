@@ -42,6 +42,12 @@ final class UpdateChecker: NSObject {
         print("[UpdateChecker] skipped in DEBUG build")
         return
         #else
+        // Personal forks packaged with OPEN_ISLAND_DISABLE_AUTO_UPDATE=true
+        // must not be replaced by the upstream release.
+        if Bundle.main.object(forInfoDictionaryKey: "OIDisableAutoUpdate") as? Bool == true {
+            print("[UpdateChecker] auto-update disabled by bundle flag")
+            return
+        }
         let updater = updaterController.updater
         updater.automaticallyChecksForUpdates = true
         updater.updateCheckInterval = 60 * 60 // 1 hour
