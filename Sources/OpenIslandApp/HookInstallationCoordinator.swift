@@ -127,8 +127,11 @@ final class HookInstallationCoordinator {
     @ObservationIgnored
     private var antigravityUsagePollTask: Task<Void, Never>?
 
-    /// The usage endpoint is rate limited; quotas move slowly anyway.
-    private nonisolated static let claudeUsagePollInterval: Duration = .seconds(300)
+    /// The usage endpoints are rate limited; quotas move slowly anyway.
+    private nonisolated static let usagePollInterval: Duration = .seconds(300)
+    /// Requests often time out behind a flaky proxy; retry well before the
+    /// next regular poll.
+    private nonisolated static let usagePollRetryInterval: Duration = .seconds(30)
 
     @ObservationIgnored
     private var codexUsageMonitorTask: Task<Void, Never>?
@@ -1497,15 +1500,17 @@ final class HookInstallationCoordinator {
             let fetcher = ClaudeUsageFetcher.live()
 
             while !Task.isCancelled {
+                var interval = Self.usagePollInterval
                 do {
                     if let payload = try await fetcher.fetch(), !payload.isEmpty {
                         try ClaudeUsageFetcher.writeCache(payload)
                         await self?.refreshClaudeUsageState()
                     }
                 } catch {
+                    interval = Self.usagePollRetryInterval
                     await self?.reportStatus("Failed to fetch Claude usage: \(error)")
                 }
-                try? await Task.sleep(for: Self.claudeUsagePollInterval)
+                try? await Task.sleep(for: interval)
             }
         }
     }
@@ -1516,7 +1521,8 @@ final class HookInstallationCoordinator {
 
     /// Polls Antigravity's model quotas. A nil result (no login, or a token
     /// Antigravity has stopped refreshing) clears the chip instead of leaving
-    /// stale numbers on screen.
+    /// stale numbers on screen; a failed request keeps the last numbers and
+    /// retries sooner.
     func startAntigravityUsagePollingIfNeeded() {
         guard antigravityUsagePollTask == nil else { return }
 
@@ -1524,13 +1530,15 @@ final class HookInstallationCoordinator {
             let fetcher = AntigravityUsageFetcher.live()
 
             while !Task.isCancelled {
+                var interval = Self.usagePollInterval
                 do {
                     let snapshot = try await fetcher.fetch()
                     await self?.setAntigravityUsageSnapshot(snapshot)
                 } catch {
+                    interval = Self.usagePollRetryInterval
                     await self?.reportStatus("Failed to fetch Antigravity usage: \(error)")
                 }
-                try? await Task.sleep(for: Self.claudeUsagePollInterval)
+                try? await Task.sleep(for: interval)
             }
         }
     }
