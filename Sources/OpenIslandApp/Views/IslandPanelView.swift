@@ -1003,7 +1003,8 @@ struct IslandPanelView: View {
             )
         }
 
-        return providers
+        // Quiet by default: a provider only appears once it nears its limit.
+        return providers.filter { $0.peakUsedPercentage >= usageAlertThreshold }
     }
 
     private func splitUsageProviders(
@@ -1240,6 +1241,9 @@ private struct UsageChipLayout {
     var usesBrandDot = false
 }
 
+/// Usage stays hidden below this percentage so it does not pull attention.
+private let usageAlertThreshold: Double = 80
+
 private struct UsageProviderPresentation: Identifiable {
     let id: String
     let title: String
@@ -1357,7 +1361,9 @@ private struct IslandSessionRow: View {
             at: referenceDate,
             threshold: completedStaleThreshold
         )
-        let defaultShowsDetail = !isStaleCompleted && (rawPresence != .inactive || isActionable)
+        // Only sessions waiting on the user open by default; running work
+        // stays one line so the list is calm to glance at. Tap to expand.
+        let defaultShowsDetail = !isStaleCompleted && isActionable
         let showsDetail = detailOverride ?? defaultShowsDetail
         let presence = isStaleCompleted
             ? .inactive

@@ -936,7 +936,9 @@ final class AppModel {
             if !workspace.isEmpty { return workspace }
             return session.title.isEmpty ? session.tool.displayName : session.title
         case .agentAction:
-            let action = session.displayCurrentToolName
+            // Only name the action when it needs the user; running work
+            // stays quiet so the notch does not invite a glance.
+            let action = session.phase.requiresAttention ? session.displayCurrentToolName : nil
             if let action, !action.isEmpty {
                 return "\(session.tool.displayName) · \(action)"
             }

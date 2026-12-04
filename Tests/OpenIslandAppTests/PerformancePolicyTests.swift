@@ -15,9 +15,9 @@ struct PerformancePolicyTests {
     }
 
     @Test
-    func activeUnifiedBarsUseCoreAnimationLayerAnimation() {
+    func onlyWaitingUnifiedBarsAnimate() {
         #expect(!UnifiedBars.Mode.idle.usesLayerAnimation)
-        #expect(UnifiedBars.Mode.running.usesLayerAnimation)
+        #expect(!UnifiedBars.Mode.running.usesLayerAnimation)
         #expect(UnifiedBars.Mode.waiting.usesLayerAnimation)
     }
 

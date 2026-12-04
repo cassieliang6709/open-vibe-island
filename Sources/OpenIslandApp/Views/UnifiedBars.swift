@@ -10,7 +10,7 @@ import SwiftUI
 struct UnifiedBars: View {
     enum Mode: Equatable {
         case idle       // rest — 3 short static bars
-        case running    // active — static tall wave frame
+        case running    // active — static tall bars, no motion so it never pulls the eye
         case waiting    // pause — static outer bars, middle hidden
 
         var timelineInterval: TimeInterval? {
@@ -19,9 +19,9 @@ struct UnifiedBars: View {
 
         var usesLayerAnimation: Bool {
             switch self {
-            case .idle:
+            case .idle, .running:
                 false
-            case .running, .waiting:
+            case .waiting:
                 true
             }
         }
@@ -146,6 +146,7 @@ struct UnifiedBars: View {
 
         private func initialScaleY(for column: Column) -> CGFloat {
             guard mode == .running,
+                  mode.usesLayerAnimation,
                   let maxHeight = column.waveCycle.max(),
                   maxHeight > 0 else {
                 return 1
