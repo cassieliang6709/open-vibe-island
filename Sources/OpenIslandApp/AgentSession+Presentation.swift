@@ -180,7 +180,9 @@ extension AgentSession {
             return headline
         }
 
-        guard workspaceName != "/" else {
+        // A folder-less Claude desktop chat runs in an app-made folder with
+        // a random name; the prompt alone says which conversation it is.
+        guard workspaceName != "/", !Self.isScratchWorkspaceName(workspaceName) else {
             return prompt
         }
 
@@ -459,8 +461,27 @@ extension AgentSession {
         return label.isEmpty ? toolName : label
     }
 
+    /// Claude desktop names folder-less chats' folders `scratch-<date>-<hex>`.
+    static func isScratchWorkspaceName(_ name: String) -> Bool {
+        name.range(of: #"^scratch-\d{4}-\d{2}-\d{2}-[0-9a-f]+$"#, options: .regularExpression) != nil
+    }
+
+    /// Removes `<system-reminder>` blocks that clients prepend to the user's
+    /// message. A block cut off by preview truncation drops to the end.
+    static func strippingInjectedContext(_ text: String) -> String {
+        var result = text.replacingOccurrences(
+            of: #"<system-reminder>[\s\S]*?</system-reminder>"#,
+            with: "",
+            options: .regularExpression
+        )
+        if let open = result.range(of: "<system-reminder>") {
+            result = String(result[..<open.lowerBound])
+        }
+        return result.trimmedForSurface
+    }
+
     private var initialPromptText: String? {
-        let prompt = initialUserPromptText?.trimmedForSurface
+        let prompt = initialUserPromptText.map(Self.strippingInjectedContext)
         guard let prompt, !prompt.isEmpty else {
             return nil
         }
@@ -469,7 +490,7 @@ extension AgentSession {
     }
 
     private var latestPromptText: String? {
-        let prompt = latestUserPromptText?.trimmedForSurface
+        let prompt = latestUserPromptText.map(Self.strippingInjectedContext)
         guard let prompt, !prompt.isEmpty else {
             return nil
         }

@@ -219,6 +219,40 @@ struct AgentSessionPresentationTests {
     }
 
     @Test
+    func headlineOmitsScratchWorkspaceAndInjectedContext() {
+        let session = AgentSession(
+            id: "claude-desktop-session",
+            title: "Claude · scratch-2026-12-04-759b53",
+            tool: .codex,
+            origin: .live,
+            attachmentState: .attached,
+            phase: .running,
+            summary: "Working",
+            updatedAt: Date(timeIntervalSince1970: 10_000),
+            jumpTarget: JumpTarget(
+                terminalApp: "Claude",
+                workspaceName: "scratch-2026-12-04-759b53",
+                paneTitle: "Claude",
+                workingDirectory: "/tmp/scratch-2026-12-04-759b53"
+            ),
+            codexMetadata: CodexSessionMetadata(
+                initialUserPrompt: "<system-reminder>\nThe user opened a file.\n</system-reminder>\nShow Claude usage",
+                lastUserPrompt: "<system-reminder>The user sent a new mess"
+            )
+        )
+
+        #expect(session.spotlightHeadlineText == "Show Claude usage")
+        #expect(session.spotlightPromptText == nil)
+    }
+
+    @Test
+    func scratchWorkspaceNameMatchesOnlyAppMadeFolders() {
+        #expect(AgentSession.isScratchWorkspaceName("scratch-2026-12-04-b2dadd"))
+        #expect(!AgentSession.isScratchWorkspaceName("scratch-notes"))
+        #expect(!AgentSession.isScratchWorkspaceName("open-island"))
+    }
+
+    @Test
     func headlineOmitsRootWorkspacePlaceholderWhenPromptExists() {
         let session = AgentSession(
             id: "codex-root-session",

@@ -1600,7 +1600,7 @@ private struct IslandSessionRow: View {
     }
 
     private var notificationCompletedPromptLineText: String? {
-        if let prompt = session.latestUserPromptText?.trimmedForNotificationCard, !prompt.isEmpty {
+        if let prompt = session.spotlightPromptText {
             return "You: \(prompt)"
         }
 
