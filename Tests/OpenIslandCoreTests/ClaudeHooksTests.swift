@@ -347,6 +347,25 @@ struct ClaudeHooksTests {
     }
 
     @Test
+    func claudeInOrcaCarriesOrcasSessionID() {
+        func context(_ environment: [String: String]) -> ClaudeHookPayload {
+            ClaudeHookPayload(cwd: "/tmp/demo", hookEventName: .preToolUse, sessionID: "s1").withRuntimeContext(
+                environment: environment,
+                currentTTYProvider: { nil },
+                terminalLocatorProvider: { _ in (sessionID: "wrong", tty: nil, title: "wrong") }
+            )
+        }
+        let chat = context(["__CFBundleIdentifier": "com.stablyai.orca", "ORCA_AGENT_SESSION_ID": "chat-1"])
+        let terminal = context(["TERM_PROGRAM": "Orca", "ORCA_PANE_KEY": "tab:leaf"])
+        // Started from an Orca terminal, so the variables leaked into it.
+        let desktop = context(["CLAUDE_CODE_ENTRYPOINT": "claude-desktop", "ORCA_PANE_KEY": "tab:leaf"])
+
+        #expect(chat.terminalApp == "Orca" && chat.terminalSessionID == "chat-1")
+        #expect(terminal.terminalApp == "Orca" && terminal.terminalSessionID == "tab:leaf")
+        #expect(desktop.terminalApp == "Claude.app" && desktop.terminalSessionID != "tab:leaf")
+    }
+
+    @Test
     func claudeInferTerminalAppRecognizesZedViaTermProgram() {
         let payload = ClaudeHookPayload(
             cwd: "/tmp/demo", hookEventName: .sessionStart, sessionID: "s1"

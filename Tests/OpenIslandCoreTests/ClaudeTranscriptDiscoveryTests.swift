@@ -34,6 +34,15 @@ struct ClaudeTranscriptDiscoveryTests {
     }
 
     @Test
+    func orcaEntrypointTagsSessionAsOrca() throws {
+        let line = #"{"type":"attachment","sessionId":"abc12345","cwd":"/Users/test/project","entrypoint":"orca","timestamp":"2026-07-22T18:00:00Z"}"#
+        let (discovery, root) = try makeDiscovery(line: line)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        #expect(discovery.discoverRecentSessions().first?.jumpTarget?.terminalApp == "Orca")
+    }
+
+    @Test
     func cliEntrypointStaysUnknown() throws {
         // A terminal (`cli`) session has no claude-desktop entrypoint and must
         // keep the "Unknown" sentinel — the terminal resolver handles it later.

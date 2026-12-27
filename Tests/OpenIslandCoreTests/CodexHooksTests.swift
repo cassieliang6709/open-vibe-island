@@ -107,6 +107,25 @@ struct CodexHooksTests {
     }
 
     @Test
+    func codexInOrcaCarriesOrcasSessionID() {
+        let payload = CodexHookPayload(
+            cwd: "/tmp/demo",
+            hookEventName: .sessionStart,
+            model: "gpt-4o",
+            permissionMode: .default,
+            sessionID: "s1",
+            transcriptPath: nil
+        ).withRuntimeContext(
+            environment: ["__CFBundleIdentifier": "com.stablyai.orca", "ORCA_AGENT_SESSION_ID": "chat-1"],
+            currentTTYProvider: { nil },
+            terminalLocatorProvider: { _ in (sessionID: "wrong", tty: nil, title: "wrong") }
+        )
+
+        #expect(payload.terminalApp == "Orca")
+        #expect(payload.terminalSessionID == "chat-1")
+    }
+
+    @Test
     func codexWithRuntimeContextDetectsCodexDesktopApp() {
         let payload = CodexHookPayload(
             cwd: "/Users/u/project",

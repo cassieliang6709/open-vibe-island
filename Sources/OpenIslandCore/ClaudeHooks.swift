@@ -990,6 +990,12 @@ public extension ClaudeHookPayload {
             payload.terminalSessionID = environment["REX_BLOCK"]
         }
 
+        // Orca names the chat or pane the agent belongs to, which is how its
+        // row is matched with the one `orca agent list` reports.
+        if payload.terminalApp == OrcaHost.appName, payload.terminalSessionID == nil {
+            payload.terminalSessionID = OrcaHost.sessionReference(in: environment)
+        }
+
         // Resolve Warp pane UUID from the live SQLite state.
         if payload.terminalApp == "Warp", payload.warpPaneUUID == nil {
             payload.warpPaneUUID = warpPaneResolver(payload.cwd)
@@ -1058,7 +1064,7 @@ public extension ClaudeHookPayload {
     }
 
     private static let noLocatorTerminalApps: Set<String> = [
-        "cmux", "kaku", "rex", "wezterm", "zellij",
+        "cmux", "kaku", "orca", "rex", "wezterm", "zellij",
         "vs code", "vs code insiders", "cursor", "windsurf", "trae",
         "intellij idea", "webstorm", "pycharm", "goland", "clion",
         "rubymine", "phpstorm", "rider", "rustrover",
@@ -1202,6 +1208,11 @@ public extension ClaudeHookPayload {
             || environment["CONDUCTOR_WORKSPACE_ID"]?.isEmpty == false
             || environment["__CFBundleIdentifier"]?.lowercased() == "com.conductor.app" {
             return "Conductor"
+        }
+
+        // Orca runs chats without a TTY and terminals inside its own window.
+        if OrcaHost.isHost(of: environment) {
+            return OrcaHost.appName
         }
 
         // TERM_PROGRAM is the only authoritative terminal signal. Each
