@@ -33,4 +33,15 @@ struct FocusPillContentTests {
         #expect(long.macbookWingWidth(pad: 16, waitingCount: 0) > FocusPillContent.macbookMinWingWidth)
         #expect(long.macbookWingWidth(pad: 16, waitingCount: 0) <= FocusPillContent.macbookTaskMaxWidth + 5 + 16)
     }
+
+    @Test func longTaskWingStaysInsideTheOpenedIsland() {
+        let long = FocusPillContent(
+            task: String(repeating: "很长的任务名字", count: 10),
+            phase: .running(endsAt: .distantFuture),
+            timeUpText: "Done?"
+        )
+        let wing = V6ClosedPill.macbookWingWidth(focus: long, waitingCount: 0, notchWidth: 189)
+        #expect(wing * 2 + 189 <= V6ClosedPill.maxMacbookPillWidth)
+        #expect(V6ClosedPill.macbookWingWidth(focus: nil, waitingCount: 0, notchWidth: 189) == 44)
+    }
 }

@@ -292,8 +292,7 @@ struct V6ClosedPill: View {
                 : 0
             return max(minWidth, pad * 2 + glyphWidth + labelBlock + focusBlock + rightBlock + badgeBlock)
         case .macbook:
-            return Self.macbookWingWidth(focus: focus, waitingCount: waitingCount, height: height) * 2
-                + physicalNotchWidth
+            return macbookWingWidth * 2 + physicalNotchWidth
         }
     }
 
@@ -302,10 +301,28 @@ struct V6ClosedPill: View {
     static func macbookWingWidth(
         focus: FocusPillContent?,
         waitingCount: Int,
+        notchWidth: CGFloat,
         height: CGFloat = 32
     ) -> CGFloat {
         guard let focus else { return 44 }
-        return focus.macbookWingWidth(pad: height / 2, waitingCount: waitingCount)
+        let wanted = focus.macbookWingWidth(pad: height / 2, waitingCount: waitingCount)
+        // The overlay window is only as wide as the opened island. A wider
+        // closed pill overflows it, gets clipped and shifts the opened
+        // layout sideways, so long tasks truncate instead.
+        let cap = max(44, (maxMacbookPillWidth - notchWidth) / 2)
+        return min(wanted, cap)
+    }
+
+    /// Fits inside the opened island (540pt beside a notch) with a margin.
+    static let maxMacbookPillWidth: CGFloat = 520
+
+    private var macbookWingWidth: CGFloat {
+        Self.macbookWingWidth(
+            focus: focus,
+            waitingCount: waitingCount,
+            notchWidth: physicalNotchWidth,
+            height: height
+        )
     }
 
     /// The focus block replaces the center label on external displays.
@@ -382,7 +399,7 @@ struct V6ClosedPill: View {
 
     /// Left wing: glyph + countdown. Right wing: task (+ waiting badge).
     private func macbookFocusBody(_ focus: FocusPillContent) -> some View {
-        let wingContent = Self.macbookWingWidth(focus: focus, waitingCount: waitingCount, height: height) - pad
+        let wingContent = macbookWingWidth - pad
         return ZStack {
             V6ClosedPillShape()
                 .fill(background)

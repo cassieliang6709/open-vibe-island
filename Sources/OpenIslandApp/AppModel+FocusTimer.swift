@@ -64,8 +64,6 @@ extension AppModel {
     func focusTimerEnabledDidChange(from oldValue: Bool) {
         guard hasFinishedInit, focusTimerEnabled != oldValue else { return }
         UserDefaults.standard.set(focusTimerEnabled, forKey: Self.focusTimerEnabledDefaultsKey)
-        // DEBUG-FOCUS
-        try? ("enabled=\(focusTimerEnabled) \(Date())\n" + Thread.callStackSymbols.prefix(14).joined(separator: "\n")).write(toFile: "/tmp/focus-debug.log", atomically: true, encoding: .utf8)
         if focusTimerEnabled {
             refreshFocusTodos()
         } else {

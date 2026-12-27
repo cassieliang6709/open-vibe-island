@@ -470,7 +470,11 @@ final class OverlayPanelController {
     ) -> CGFloat {
         let popBonus: CGFloat = notchStatus == .popping ? 18 : 0
         if isNotchedDisplay {
-            let wing = V6ClosedPill.macbookWingWidth(focus: focus, waitingCount: waitingCount)
+            let wing = V6ClosedPill.macbookWingWidth(
+                focus: focus,
+                waitingCount: waitingCount,
+                notchWidth: notchWidth
+            )
             return notchWidth + wing * 2 + popBonus
         }
         // The focus block adds up to ~230pt to the fluid external pill.
