@@ -8,6 +8,10 @@ final class OpenIslandAppDelegate: NSObject, NSApplicationDelegate {
     private let launchedAt = Date()
     private lazy var harnessRuntimeMonitor = HarnessRuntimeMonitor(launchedAt: launchedAt)
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        SingleInstance.quitIfAnotherIsRunning(isHarnessRun: harnessLaunchConfiguration.scenario != nil)
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         ProcessInfo.processInfo.disableAutomaticTermination(
             "Open Island should remain active while monitoring local agent sessions."
@@ -29,6 +33,9 @@ final class OpenIslandAppDelegate: NSObject, NSApplicationDelegate {
                 shouldPerformBootAnimation: harnessLaunchConfiguration.shouldPerformBootAnimation,
                 loadRuntimeState: harnessLaunchConfiguration.scenario == nil
             )
+            if harnessLaunchConfiguration.scenario == nil {
+                model.connectTaskBoard()
+            }
             harnessRuntimeMonitor.recordMilestone("modelStarted")
 
             if let scenario = harnessLaunchConfiguration.scenario {
