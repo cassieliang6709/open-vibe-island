@@ -5,27 +5,46 @@ import Foundation
 public enum DailyNoteTodos {
     public static let todoHeading = "## 今日待办"
 
+    /// One unchecked todo.
+    public struct Item: Equatable, Sendable {
+        /// The line exactly as written in the note, without its line ending.
+        public var rawLine: String
+        /// The text cleaned of inline Markdown so it reads well in the notch.
+        public var text: String
+    }
+
     /// Unchecked `- [ ]` lines under the todo heading, up to the next
     /// level-1 or level-2 heading. The heading may carry a suffix such as
-    /// `## 今日待办（14:00–19:00 执行版）`. Lines are returned cleaned of
-    /// inline Markdown so they read well in the notch.
-    public static func parse(_ markdown: String) -> [String] {
-        var todos: [String] = []
+    /// `## 今日待办（14:00–19:00 执行版）`. The block `WaitingOnYouDiary` writes
+    /// lists agent questions, not tasks, so it is left out.
+    public static func items(in markdown: String) -> [Item] {
+        var items: [Item] = []
         var inSection = false
+        var inWaitingBlock = false
         // `\r\n` is a single Character in Swift, so split on any newline.
         for rawLine in markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
             let line = String(rawLine)
             if isSectionHeading(line) {
                 inSection = line.trimmingCharacters(in: .whitespaces).hasPrefix(todoHeading)
+                inWaitingBlock = false
                 continue
             }
-            guard inSection, let text = uncheckedTodoText(line) else { continue }
+            if line.hasPrefix("###") {
+                inWaitingBlock = line.hasPrefix(WaitingOnYouDiary.blockHeading)
+                continue
+            }
+            guard inSection, !inWaitingBlock, let text = uncheckedTodoText(line) else { continue }
             let cleaned = cleanInlineMarkdown(text)
             if !cleaned.isEmpty {
-                todos.append(cleaned)
+                items.append(Item(rawLine: line, text: cleaned))
             }
         }
-        return todos
+        return items
+    }
+
+    /// The cleaned text of every item in `items(in:)`.
+    public static func parse(_ markdown: String) -> [String] {
+        items(in: markdown).map(\.text)
     }
 
     /// `YYYY-MM/YYYY-MM-DD.md` for the given date in the given calendar.
@@ -48,7 +67,7 @@ public enum DailyNoteTodos {
     // MARK: - Line parsing
 
     /// `#` or `##` followed by whitespace; deeper headings stay inside the section.
-    private static func isSectionHeading(_ line: String) -> Bool {
+    static func isSectionHeading(_ line: String) -> Bool {
         var hashes = 0
         var index = line.startIndex
         while index < line.endIndex, line[index] == "#" {
