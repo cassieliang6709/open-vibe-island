@@ -64,6 +64,8 @@ final class AppModel {
     @ObservationIgnored var waitingOnYouTickTask: Task<Void, Never>?
     /// Notch focus timer. See `AppModel+FocusTimer.swift`.
     var focusTimer = FocusTimerState()
+    /// Today's tasks for the notch panel.
+    let taskBoard = TaskBoard()
     /// Interruptions held during focus mode. See `AppModel+FocusMode.swift`.
     @ObservationIgnored var deferredInbox = DeferredInbox()
     /// Summary shown once when focus mode ends.
