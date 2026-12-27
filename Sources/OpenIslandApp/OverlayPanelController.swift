@@ -516,7 +516,9 @@ final class OverlayPanelController {
         let contentHeight = openedContentHeight(for: model)
         // Use at least the empty-state height so the window doesn't shrink
         // when sessions come and go while opened.
-        let height = screen.notchSize.height + max(contentHeight, Self.openedEmptyStateHeight) + Self.openedContentBottomPadding + insets.bottom
+        // Focus mode shows only the focus card, so it may be shorter.
+        let minimumHeight = model.isInFocusMode ? contentHeight : Self.openedEmptyStateHeight
+        let height = screen.notchSize.height + max(contentHeight, minimumHeight) + Self.openedContentBottomPadding + insets.bottom
 
         return CGSize(
             width: panelWidth + Self.openedContentWidthPadding + (insets.horizontal * 2),
@@ -540,7 +542,7 @@ final class OverlayPanelController {
             isNotchedDisplay: isNotched,
             notchStatus: model.notchStatus,
             focus: model.closedFocusPillContent,
-            waitingCount: model.waitingOnYouSessionIDs.count
+            waitingCount: model.closedPillWaitingCount
         )
     }
 
@@ -548,7 +550,9 @@ final class OverlayPanelController {
         let focusHeight = model.showsFocusTimerCard
             ? FocusTimerSection.height(for: model.focusTimer.phase) + Self.focusCardSpacing
             : 0
-        return focusHeight + sessionContentHeight(for: model)
+        let summaryHeight = FocusSummaryCard.height(itemCount: model.focusSummaryItems.count)
+        guard !model.isInFocusMode else { return summaryHeight + focusHeight }
+        return summaryHeight + focusHeight + sessionContentHeight(for: model)
     }
 
     /// Gap between the focus card and the session content (VStack spacing).

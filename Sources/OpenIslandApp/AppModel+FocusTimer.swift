@@ -73,6 +73,7 @@ extension AppModel {
             scheduleFocusTimerExpiry()
             focusDraftTask = ""
             persistFocusTimer()
+            flushDeferredInterruptions(announce: true)
         }
         refreshOverlayPlacementIfVisible()
     }
@@ -115,6 +116,7 @@ extension AppModel {
         focusTimer.start(task: focusDraftTask, duration: focusTimerBlockDuration, now: now)
         guard case .running = focusTimer.phase else { return }
         focusDraftTask = focusTimer.task
+        dismissFocusSummary()
         persistFocusTimer()
         scheduleFocusTimerExpiry()
         requestFocusNotificationAuthorization()
@@ -143,6 +145,7 @@ extension AppModel {
         focusTimer.skip()
         scheduleFocusTimerExpiry()
         persistFocusTimer()
+        flushDeferredInterruptions(announce: true)
         refreshOverlayPlacementIfVisible()
     }
 
@@ -202,6 +205,8 @@ extension AppModel {
         }
         endFocusTimerActivity()
         persistFocusTimer()
+        // The time-up sound and island below also announce the summary.
+        flushDeferredInterruptions(announce: false)
         NotificationSoundService.playNotification(isMuted: isSoundMuted)
         postFocusTimeUpNotification()
         presentFocusTimeUp()

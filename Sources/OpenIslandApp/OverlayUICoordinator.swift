@@ -194,6 +194,8 @@ final class OverlayUICoordinator {
                 self?.autoCollapseSurfaceHasBeenEntered = false
                 self?.isPointerInsideIslandSurface = false
                 self?.appModel?.measuredNotificationContentHeight = 0
+                // The end-of-focus summary shows once.
+                self?.appModel?.focusSummaryItems = []
             }
         )
     }
@@ -377,7 +379,7 @@ final class OverlayUICoordinator {
     // MARK: - Notification surfaces
 
     func presentNotificationSurface(_ surface: IslandSurface) {
-        guard surface.isNotificationCard else {
+        guard surface.isNotificationCard, appModel?.isInFocusMode != true else {
             return
         }
 

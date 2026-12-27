@@ -267,3 +267,12 @@
 "settings.focus.enabled" = "Show focus timer in the notch";
 "settings.focus.minutes" = "Block length: %lld min";
 "settings.focus.footer" = "Tasks come from the unchecked items under “## 今日待办” in today's daily note. The note is only read.";
+
+/* Focus mode summary */
+"island.focusSummary.title" = "Held during focus (%lld)";
+"island.focusSummary.dismiss" = "Dismiss";
+"island.focusSummary.permission" = "Approve";
+"island.focusSummary.question" = "Question";
+"island.focusSummary.completion" = "Done";
+"island.focusSummary.justNow" = "now";
+"island.focusSummary.minutesAgo" = "%lld min";

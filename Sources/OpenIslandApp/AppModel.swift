@@ -64,6 +64,10 @@ final class AppModel {
     @ObservationIgnored var waitingOnYouTickTask: Task<Void, Never>?
     /// Notch focus timer. See `AppModel+FocusTimer.swift`.
     var focusTimer = FocusTimerState()
+    /// Interruptions held during focus mode. See `AppModel+FocusMode.swift`.
+    @ObservationIgnored var deferredInbox = DeferredInbox()
+    /// Summary shown once when focus mode ends.
+    var focusSummaryItems: [DeferredInbox.Item] = []
     var focusTimerEnabled = false {
         didSet { focusTimerEnabledDidChange(from: oldValue) }
     }
@@ -1662,6 +1666,7 @@ final class AppModel {
         if let surface = IslandSurface.notificationSurface(for: event) {
             scheduleNotificationSurfacePresentationIfNeeded(
                 surface,
+                event: event,
                 wasAlreadyCompleted: wasAlreadyCompleted,
                 ingress: ingress
             )
@@ -1670,10 +1675,13 @@ final class AppModel {
 
     private func scheduleNotificationSurfacePresentationIfNeeded(
         _ surface: IslandSurface,
+        event: AgentEvent,
         wasAlreadyCompleted: Bool,
         ingress: TrackedEventIngress
     ) {
-        guard !wasAlreadyCompleted,
+        guard !wasAlreadyCompleted else { return }
+        if deferInterruptionIfInFocusMode(event) { return }
+        guard
               notificationSurfaceIsEligibleForPresentation(surface, ingress: ingress),
               let sessionID = surface.sessionID,
               let session = state.session(id: sessionID) else {

@@ -267,3 +267,12 @@
 "settings.focus.enabled" = "在刘海里显示专注计时";
 "settings.focus.minutes" = "每段时长：%lld 分钟";
 "settings.focus.footer" = "任务来自今天日记「## 今日待办」下没打勾的条目，只读不写。";
+
+/* Focus mode summary */
+"island.focusSummary.title" = "专注期间攒下的（%lld）";
+"island.focusSummary.dismiss" = "关闭";
+"island.focusSummary.permission" = "待批准";
+"island.focusSummary.question" = "提问";
+"island.focusSummary.completion" = "跑完";
+"island.focusSummary.justNow" = "刚刚";
+"island.focusSummary.minutesAgo" = "%lld 分钟";

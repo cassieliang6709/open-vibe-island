@@ -266,3 +266,12 @@
 "settings.focus.enabled" = "在瀏海裡顯示專注計時";
 "settings.focus.minutes" = "每段時長：%lld 分鐘";
 "settings.focus.footer" = "任務來自今天日記「## 今日待办」下沒打勾的條目，只讀不寫。";
+
+/* Focus mode summary */
+"island.focusSummary.title" = "專注期間攢下的（%lld）";
+"island.focusSummary.dismiss" = "關閉";
+"island.focusSummary.permission" = "待批准";
+"island.focusSummary.question" = "提問";
+"island.focusSummary.completion" = "跑完";
+"island.focusSummary.justNow" = "剛剛";
+"island.focusSummary.minutesAgo" = "%lld 分鐘";

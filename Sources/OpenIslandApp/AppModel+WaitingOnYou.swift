@@ -71,7 +71,7 @@ extension AppModel {
         let due = waitingOnYouTracker.takeSessionsDueForReminderSound(now: now)
         guard !due.isEmpty else { return }
         persistWaitingOnYouTracker()
-        guard due.contains(where: waitingOnYouSessionIDs.contains) else { return }
+        guard due.contains(where: waitingOnYouSessionIDs.contains), !isInFocusMode else { return }
         NotificationSoundService.playNotification(isMuted: isSoundMuted)
     }
 

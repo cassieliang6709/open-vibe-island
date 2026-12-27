@@ -289,13 +289,13 @@ struct IslandPanelView: View {
         return V6ClosedPill(
             mode: model.islandClosedMode,
             label: layout == .external ? model.islandClosedLabel() : nil,
-            rightSlot: model.islandClosedRightSlotContent(),
+            rightSlot: model.closedPillRightSlotContent,
             layout: layout,
             height: closedNotchHeight,
             physicalNotchWidth: layout == .macbook ? physicalNotchWidth : 0,
             minWidth: 70,
             background: model.islandBackgroundStyle.color,
-            waitingCount: model.waitingOnYouSessionIDs.count,
+            waitingCount: model.closedPillWaitingCount,
             focus: closedFocusContent
         )
     }
@@ -463,30 +463,41 @@ struct IslandPanelView: View {
 
     private var openedContent: some View {
         VStack(spacing: 8) {
+            if !model.focusSummaryItems.isEmpty {
+                FocusSummaryCard(model: model, sideInset: sessionListSideInset)
+            }
+
             if model.showsFocusTimerCard {
                 FocusTimerSection(model: model, sideInset: sessionListSideInset)
                     .onAppear { model.refreshFocusTodos() }
             }
 
-            if model.showsInstallHooksHint {
-                installHooksHint
-                    .padding(.horizontal, 18)
-                    .padding(.top, 8)
-            }
-
-            if model.shouldShowSessionBootstrapPlaceholder {
-                sessionBootstrapPlaceholder
-                    .padding(.horizontal, 18)
-                    .padding(.top, 8)
-            } else if model.islandListSessions.isEmpty {
-                emptyState
-                    .padding(.horizontal, 18)
-                    .padding(.top, 8)
-            } else {
-                sessionList
+            if !model.isInFocusMode {
+                normalModeContent
             }
         }
         .padding(.bottom, 0)
+    }
+
+    @ViewBuilder
+    private var normalModeContent: some View {
+        if model.showsInstallHooksHint {
+            installHooksHint
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+        }
+
+        if model.shouldShowSessionBootstrapPlaceholder {
+            sessionBootstrapPlaceholder
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+        } else if model.islandListSessions.isEmpty {
+            emptyState
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+        } else {
+            sessionList
+        }
     }
 
     /// Persistent hint at the top of the expanded island while no agent
