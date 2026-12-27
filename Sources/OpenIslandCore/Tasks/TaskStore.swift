@@ -8,9 +8,9 @@ import Foundation
 /// - AI-added tasks start as `pendingReview`; only the user can accept them.
 /// - Nobody deletes tasks; AI and user alike mark them `skipped`.
 public final class TaskStore: @unchecked Sendable {
-    private let connection: SQLiteConnection
+    let connection: SQLiteConnection
     private let lock = NSLock()
-    private let now: @Sendable () -> Date
+    let now: @Sendable () -> Date
 
     public static func defaultURL(fileManager: FileManager = .default) -> URL {
         let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -254,12 +254,12 @@ public final class TaskStore: @unchecked Sendable {
 
     // MARK: Internals
 
-    private static let taskColumns = """
+    static let taskColumns = """
         id, title, notes, status, source, day, start_at, end_at, remind_at,
         sort_order, diary_line, reminder_id, created_at, updated_at, done_at
         """
 
-    private static func task(from row: SQLiteRow) throws -> TaskItem {
+    static func task(from row: SQLiteRow) throws -> TaskItem {
         guard let id = UUID(uuidString: row.text(0)),
               let status = TaskStatus(rawValue: row.text(3)),
               let source = TaskActor(rawValue: row.text(4)) else {
@@ -275,7 +275,7 @@ public final class TaskStore: @unchecked Sendable {
         )
     }
 
-    private static func validate(_ item: NewTask) throws {
+    static func validate(_ item: NewTask) throws {
         guard !item.title.trimmingCharacters(in: .whitespaces).isEmpty else {
             throw TaskStoreError.invalidInput("title is empty")
         }
@@ -284,13 +284,13 @@ public final class TaskStore: @unchecked Sendable {
         }
     }
 
-    private func locked<T>(_ body: () throws -> T) throws -> T {
+    func locked<T>(_ body: () throws -> T) throws -> T {
         lock.lock()
         defer { lock.unlock() }
         return try body()
     }
 
-    private func write<T>(_ body: () throws -> T) throws -> T {
+    func write<T>(_ body: () throws -> T) throws -> T {
         try locked { try connection.transaction(body) }
     }
 
@@ -304,14 +304,14 @@ public final class TaskStore: @unchecked Sendable {
         return task
     }
 
-    private func diaryLineExists(_ line: String, day: String) throws -> Bool {
+    func diaryLineExists(_ line: String, day: String) throws -> Bool {
         try !connection.query(
             "SELECT 1 FROM tasks WHERE day = ? AND diary_line = ? LIMIT 1",
             [.text(day), .text(line)]
         ) { _ in true }.isEmpty
     }
 
-    private func insert(_ item: NewTask, by actor: TaskActor) throws -> TaskItem {
+    func insert(_ item: NewTask, by actor: TaskActor) throws -> TaskItem {
         let nextOrder = try connection.query(
             "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM tasks WHERE day = ?",
             [.text(item.day)]
@@ -361,7 +361,7 @@ public final class TaskStore: @unchecked Sendable {
         }
     }
 
-    private func log(_ taskID: UUID?, _ actor: TaskActor, _ action: String, _ detail: String?) throws {
+    func log(_ taskID: UUID?, _ actor: TaskActor, _ action: String, _ detail: String?) throws {
         try connection.run(
             "INSERT INTO events (task_id, actor, action, detail, at) VALUES (?, ?, ?, ?, ?)",
             [.optionalText(taskID?.uuidString), .text(actor.rawValue), .text(action),
