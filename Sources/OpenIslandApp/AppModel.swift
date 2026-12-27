@@ -80,6 +80,8 @@ final class AppModel {
     var focusTodos: [String] = []
     /// Editable task for the next block.
     var focusDraftTask = ""
+    /// What the app last put into `focusDraftTask`; differs once the user types.
+    @ObservationIgnored var focusDraftPrefill = ""
     @ObservationIgnored var focusTimerExpiryTask: Task<Void, Never>?
     @ObservationIgnored var focusTimerActivity: NSObjectProtocol?
     /// Whether the "Done N" line under the session list is expanded.

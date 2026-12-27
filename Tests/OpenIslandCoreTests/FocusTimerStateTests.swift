@@ -42,7 +42,7 @@ struct FocusTimerStateTests {
     @Test func skipGoesToDoneQuestion() {
         var state = FocusTimerState()
         state.start(task: "A", duration: block, now: t0)
-        state.skip()
+        state.skip(now: t0)
         #expect(state.phase == .timeUp)
     }
 
@@ -50,7 +50,7 @@ struct FocusTimerStateTests {
         let todos = ["A", "B", "C"]
         var state = FocusTimerState()
         state.start(task: "A", duration: block, now: t0)
-        state.skip()
+        state.skip(now: t0)
         let next = state.answer(done: true, todos: todos, day: "2026-12-27")
         #expect(next == "B")
         #expect(state.phase == .idle)
@@ -71,7 +71,7 @@ struct FocusTimerStateTests {
     @Test func doneWithEveryTodoHandledPrefillsNothing() {
         var state = FocusTimerState(completedTasks: ["A"], completedDay: "d")
         state.start(task: "B", duration: block, now: t0)
-        state.skip()
+        state.skip(now: t0)
         let next = state.answer(done: true, todos: ["A", "B"], day: "d")
         #expect(next == "")
     }
@@ -81,6 +81,27 @@ struct FocusTimerStateTests {
         state.start(task: "A", duration: block, now: t0)
         let data = try JSONEncoder().encode(state)
         #expect(try JSONDecoder().decode(FocusTimerState.self, from: data) == state)
+    }
+
+    /// JSON written before tasks had IDs.
+    @Test func decodesStateSavedByOlderVersions() throws {
+        let json = #"{"phase":{"running":{"endsAt":800000000}},"task":"A","completedTasks":["B"],"completedDay":"d"}"#
+        let state = try JSONDecoder().decode(FocusTimerState.self, from: Data(json.utf8))
+        #expect(state.phase == .running(endsAt: Date(timeIntervalSinceReferenceDate: 800_000_000)))
+        #expect(state.task == "A" && state.completedTasks == ["B"])
+        #expect(state.taskID == nil && state.blockID == nil && state.endedAt == nil)
+    }
+
+    @Test func remembersWhenWorkStoppedUntilAnswered() {
+        let id = UUID()
+        var state = FocusTimerState()
+        state.start(task: "A", taskID: id, duration: block, now: t0)
+        // The Mac slept through the end of the block.
+        state.expireIfDue(now: t0.addingTimeInterval(block * 3))
+        #expect(state.endedAt == t0.addingTimeInterval(block))
+        #expect(state.taskID == id)
+        state.answer(done: false, todos: [], day: "d")
+        #expect(state.endedAt == nil && state.taskID == nil)
     }
 
     @Test func countdownFormatting() {

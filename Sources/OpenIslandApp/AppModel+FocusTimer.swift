@@ -4,8 +4,8 @@ import OpenIslandCore
 import UserNotifications
 
 /// Notch focus timer: "Next 25 min: <task>" → countdown in the closed
-/// island → "Done?" when the block ends, then the next task. Tasks are
-/// prefilled from today's Obsidian daily note, which is only ever read.
+/// island → "Done?" when the block ends, then the next task. Blocks run the
+/// task board's current task and are recorded in `focus_blocks`.
 extension AppModel {
     static let focusTimerEnabledDefaultsKey = "feature.focusTimer.enabled"
     static let focusTimerMinutesDefaultsKey = "feature.focusTimer.minutes"
@@ -13,8 +13,14 @@ extension AppModel {
     /// Optional override of the daily-notes root (`defaults write`).
     static let focusTimerDailyNoteDirectoryKey = "feature.focusTimer.dailyNoteDirectory"
     static let focusTimerMinutesRange = 1...120
+    /// Environment overrides, so a dev run can stay off the real data.
+    static let dailyNoteDirectoryEnvironmentKey = "OPEN_ISLAND_DAILY_NOTE_DIR"
+    static let taskDatabaseEnvironmentKey = "OPEN_ISLAND_TASKS_DB"
 
     static var focusTimerDailyNoteDirectory: URL {
+        if let custom = ProcessInfo.processInfo.environment[dailyNoteDirectoryEnvironmentKey], !custom.isEmpty {
+            return URL(fileURLWithPath: custom, isDirectory: true)
+        }
         if let custom = UserDefaults.standard.string(forKey: focusTimerDailyNoteDirectoryKey),
            !custom.isEmpty {
             return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true)
@@ -31,11 +37,17 @@ extension AppModel {
         return !(notchOpenReason == .notification && islandSurface.sessionID != nil)
     }
 
-    var focusTimerBlockDuration: TimeInterval {
-        TimeInterval(focusTimerMinutes * 60)
-    }
-
     // MARK: - Lifecycle
+
+    /// Opens the shared task database. Only the running app calls this;
+    /// models built in tests and harness scenarios keep an empty board.
+    func connectTaskBoard() {
+        let custom = ProcessInfo.processInfo.environment[Self.taskDatabaseEnvironmentKey] ?? ""
+        taskBoard.connect(
+            storeURL: custom.isEmpty ? TaskStore.defaultURL() : URL(fileURLWithPath: custom),
+            diaryDirectory: Self.focusTimerDailyNoteDirectory
+        )
+    }
 
     func restoreFocusTimer() {
         let defaults = UserDefaults.standard
@@ -48,6 +60,8 @@ extension AppModel {
            let stored = try? JSONDecoder().decode(FocusTimerState.self, from: data) {
             focusTimer = stored
         }
+        taskBoard.fallbackMinutes = focusTimerMinutes
+        taskBoard.onReload = { [weak self] in self?.syncFocusDraft() }
         guard focusTimerEnabled else {
             focusTimer.stop()
             return
@@ -55,6 +69,7 @@ extension AppModel {
         if case .idle = focusTimer.phase {
             focusDraftTask = ""
         } else {
+            focusDraftPrefill = focusTimer.task
             focusDraftTask = focusTimer.task
         }
         scheduleFocusTimerExpiry()
@@ -67,6 +82,7 @@ extension AppModel {
         if focusTimerEnabled {
             refreshFocusTodos()
         } else {
+            recordBlockEnd(.skipped, now: .now)
             focusTimer.stop()
             scheduleFocusTimerExpiry()
             focusDraftTask = ""
@@ -83,14 +99,16 @@ extension AppModel {
             focusTimerMinutes = clamped
             return
         }
+        taskBoard.fallbackMinutes = focusTimerMinutes
         UserDefaults.standard.set(focusTimerMinutes, forKey: Self.focusTimerMinutesDefaultsKey)
     }
 
     // MARK: - Daily note
 
     /// Re-reads today's todos off the main thread and prefills the draft
-    /// when it is empty and no block is running.
+    /// when it is empty and no block is running. Refreshes the board too.
     func refreshFocusTodos(now: Date = .now) {
+        taskBoard.refresh()
         let directory = Self.focusTimerDailyNoteDirectory
         Task { @MainActor [weak self] in
             let todos = await Task.detached(priority: .utility) {
@@ -101,8 +119,10 @@ extension AppModel {
                 self.focusTodos = todos
             }
             if case .idle = self.focusTimer.phase,
+               self.taskBoard.current == nil,
                self.focusDraftTask.trimmingCharacters(in: .whitespaces).isEmpty,
                let suggestion = self.focusTimer.suggestedTask(from: todos, day: FocusTimerFormat.dayString(now)) {
+                self.focusDraftPrefill = suggestion
                 self.focusDraftTask = suggestion
             }
         }
@@ -110,10 +130,38 @@ extension AppModel {
 
     // MARK: - Actions
 
+    /// Starts the board's current task for its own minutes. Text typed into
+    /// `focusDraftTask` wins: it runs as that task, added to today if new.
     func startFocusBlock(now: Date = .now) {
-        focusTimer.start(task: focusDraftTask, duration: focusTimerBlockDuration, now: now)
-        guard case .running = focusTimer.phase else { return }
-        focusDraftTask = focusTimer.task
+        guard !FocusModePolicy.isFocusPhase(focusTimer.phase) else { return }
+        let draft = focusDraftTask.trimmingCharacters(in: .whitespacesAndNewlines)
+        let typed = draft.isEmpty || draft == focusDraftPrefill ? nil : draft
+        guard let task = typed.map(boardTask(forDraft:)) ?? taskBoard.current else {
+            beginFocusBlock(title: draft, task: nil, minutes: focusTimerMinutes, now: now)
+            return
+        }
+        beginFocusBlock(title: task.title, task: task, minutes: taskBoard.minutes(for: task), now: now)
+    }
+
+    /// "再来 15 分钟": runs the task that just ended for `minutes` more.
+    /// Works only while the "Done?" question shows.
+    func extendFocusBlock(minutes: Int = 15, now: Date = .now) {
+        guard focusTimer.phase == .timeUp, minutes > 0 else { return }
+        let task = focusTimer.taskID.flatMap(taskBoard.openTask(id:))
+            ?? openTask(matching: focusTimer.task)
+        beginFocusBlock(title: focusTimer.task, task: task, minutes: minutes, now: now)
+    }
+
+    private func beginFocusBlock(title: String, task: TaskItem?, minutes: Int, now: Date) {
+        guard !title.isEmpty else { return }
+        // Starting over an unanswered "Done?" means it was not done yet.
+        recordBlockEnd(.notYet, now: now)
+        focusTimer.start(task: title, taskID: task?.id, duration: TimeInterval(minutes * 60), now: now)
+        if let task {
+            focusTimer.blockID = taskBoard.beginBlock(task: task, minutes: minutes, at: now)
+        }
+        focusDraftPrefill = title
+        focusDraftTask = title
         dismissFocusSummary()
         persistFocusTimer()
         scheduleFocusTimerExpiry()
@@ -124,6 +172,29 @@ extension AppModel {
             notchClose()
         }
         overlay.overlayPanelController.relinquishKeyFocus()
+    }
+
+    /// The board task a typed draft refers to, added to today when new.
+    private func boardTask(forDraft draft: String) -> TaskItem? {
+        openTask(matching: draft) ?? taskBoard.addTask(title: draft)
+    }
+
+    /// Finds a task by title. Titles taken straight from the note may still
+    /// carry the time slot that board titles leave out.
+    private func openTask(matching title: String) -> TaskItem? {
+        taskBoard.openTask(titled: title)
+            ?? taskBoard.openTask(titled: FocusPillContent.compactTask(title))
+    }
+
+    /// Keeps the draft on the board's current task until the user types.
+    private func syncFocusDraft() {
+        guard case .idle = focusTimer.phase, taskBoard.isConnected else { return }
+        let title = taskBoard.current?.title ?? ""
+        let isUntouched = focusDraftTask.isEmpty || focusDraftTask == focusDraftPrefill
+        focusDraftPrefill = title
+        if isUntouched, focusDraftTask != title {
+            focusDraftTask = title
+        }
     }
 
     func pauseFocusBlock(now: Date = .now) {
@@ -139,24 +210,51 @@ extension AppModel {
     }
 
     /// Ends the block now and asks "Done?" without a notification.
-    func skipFocusBlock() {
-        focusTimer.skip()
+    func skipFocusBlock(now: Date = .now) {
+        focusTimer.skip(now: now)
         scheduleFocusTimerExpiry()
         persistFocusTimer()
         flushDeferredInterruptions(announce: true)
         refreshOverlayPlacementIfVisible()
     }
 
+    /// "做完了" while the block is still running or paused: ends it now and
+    /// completes the task without asking.
+    func finishFocusBlock(now: Date = .now) {
+        skipFocusBlock(now: now)
+        answerFocusBlock(done: true, now: now)
+    }
+
+    /// Done completes the task and moves the next one up without starting
+    /// it. Not done keeps the same task current.
     func answerFocusBlock(done: Bool, now: Date = .now) {
-        focusDraftTask = focusTimer.answer(
+        guard focusTimer.phase == .timeUp else { return }
+        // State saved by older versions has a title but no ID.
+        let taskID = focusTimer.taskID ?? openTask(matching: focusTimer.task)?.id
+        recordBlockEnd(done ? .done : .notYet, now: now)
+        let next = focusTimer.answer(
             done: done,
             todos: focusTodos,
             day: FocusTimerFormat.dayString(now)
         )
+        focusDraftPrefill = next
+        focusDraftTask = next
+        if done, let taskID {
+            taskBoard.complete(taskID)
+        }
+        syncFocusDraft()
         persistFocusTimer()
         refreshOverlayPlacementIfVisible()
         // The note may have changed during the block.
         refreshFocusTodos(now: now)
+    }
+
+    /// Closes the open `focus_blocks` row at the moment work stopped, not
+    /// when the question was answered.
+    private func recordBlockEnd(_ outcome: FocusBlockOutcome, now: Date) {
+        guard let blockID = focusTimer.blockID else { return }
+        taskBoard.endBlock(blockID, outcome: outcome, at: focusTimer.endedAt ?? now)
+        focusTimer.blockID = nil
     }
 
     // MARK: - Expiry

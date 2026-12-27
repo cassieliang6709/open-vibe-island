@@ -18,6 +18,14 @@ public struct FocusTimerState: Codable, Equatable, Sendable {
     public var phase: Phase
     /// Task of the current or last block.
     public var task: String
+    /// The task's row in `TaskStore`; nil for state saved by older versions
+    /// or when the store is unavailable.
+    public var taskID: UUID?
+    /// The open `focus_blocks` row of the current block.
+    public var blockID: UUID?
+    /// When work on the block stopped, which can be well before "Done?" is
+    /// answered. Set while the phase is `.timeUp`.
+    public var endedAt: Date?
     /// Tasks marked done on `completedDay`, so the next suggestion skips
     /// them without writing anything back to the daily note.
     public var completedTasks: [String]
@@ -27,11 +35,13 @@ public struct FocusTimerState: Codable, Equatable, Sendable {
     public init(
         phase: Phase = .idle,
         task: String = "",
+        taskID: UUID? = nil,
         completedTasks: [String] = [],
         completedDay: String? = nil
     ) {
         self.phase = phase
         self.task = task
+        self.taskID = taskID
         self.completedTasks = completedTasks
         self.completedDay = completedDay
     }
@@ -68,10 +78,13 @@ public struct FocusTimerState: Codable, Equatable, Sendable {
     // MARK: - Transitions
 
     /// Starts a block. Ignored when the task is blank.
-    public mutating func start(task: String, duration: TimeInterval, now: Date) {
+    public mutating func start(task: String, taskID: UUID? = nil, duration: TimeInterval, now: Date) {
         let trimmed = task.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, duration > 0 else { return }
         self.task = trimmed
+        self.taskID = taskID
+        blockID = nil
+        endedAt = nil
         phase = .running(endsAt: now.addingTimeInterval(duration))
     }
 
@@ -86,10 +99,11 @@ public struct FocusTimerState: Codable, Equatable, Sendable {
     }
 
     /// Ends the block early and goes straight to the "Done?" question.
-    public mutating func skip() {
+    public mutating func skip(now: Date) {
         switch phase {
         case .running, .paused:
             phase = .timeUp
+            endedAt = now
         case .idle, .timeUp:
             break
         }
@@ -101,6 +115,7 @@ public struct FocusTimerState: Codable, Equatable, Sendable {
     public mutating func expireIfDue(now: Date) -> Bool {
         guard case let .running(endsAt) = phase, endsAt <= now else { return false }
         phase = .timeUp
+        endedAt = endsAt
         return true
     }
 
@@ -110,7 +125,7 @@ public struct FocusTimerState: Codable, Equatable, Sendable {
     @discardableResult
     public mutating func answer(done: Bool, todos: [String], day: String) -> String {
         guard phase == .timeUp else { return task }
-        phase = .idle
+        stop()
         guard done else { return task }
         if completedDay != day {
             completedDay = day
@@ -122,9 +137,12 @@ public struct FocusTimerState: Codable, Equatable, Sendable {
         return suggestedTask(from: todos, day: day) ?? ""
     }
 
-    /// Abandons any block (used when the feature is turned off).
+    /// Drops any block, keeping only the task name.
     public mutating func stop() {
         phase = .idle
+        taskID = nil
+        blockID = nil
+        endedAt = nil
     }
 }
 
