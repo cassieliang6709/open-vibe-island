@@ -100,7 +100,7 @@ final class SessionSourceCoordinator {
         for (sessionID, path) in request.claudeTranscripts {
             snapshot.titles[sessionID] = claudeTitles.title(at: path, reader: reader)
         }
-        // Without Orca there is nothing to list, and asking would start it.
+        // Orca is not running, so none of its agents are either.
         snapshot.orcaAgents = request.isOrcaRunning ? OrcaCLI.installed()?.agents() : []
         return snapshot
     }
