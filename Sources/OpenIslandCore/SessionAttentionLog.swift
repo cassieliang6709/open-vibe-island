@@ -128,7 +128,10 @@ public struct SessionAttentionLog: Equatable, Codable, Sendable {
     /// Sources disagree on length and line breaks (hooks send the full text,
     /// transcripts 140 characters, Orca 200), so compare a normalized start.
     static func replyFingerprint(of session: AgentSession) -> String {
-        guard let message = session.completionAssistantMessageText else { return "" }
+        session.completionAssistantMessageText.map(replyFingerprint(ofMessage:)) ?? ""
+    }
+
+    static func replyFingerprint(ofMessage message: String) -> String {
         let collapsed = message.prefix(fingerprintLength * 4)
             .split(whereSeparator: \.isWhitespace)
             .joined(separator: " ")

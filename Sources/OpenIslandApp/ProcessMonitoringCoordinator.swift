@@ -1658,6 +1658,8 @@ final class ProcessMonitoringCoordinator {
             return "ZCode \(session.id.prefix(8))"
         case .hermes:
             return "Hermes \(session.id.prefix(8))"
+        case .antigravity, .other:
+            return "\(session.tool.displayName) \(session.id.prefix(8))"
         }
     }
 }

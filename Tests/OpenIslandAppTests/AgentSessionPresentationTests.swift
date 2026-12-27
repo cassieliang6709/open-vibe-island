@@ -116,6 +116,8 @@ struct AgentSessionPresentationTests {
             (.ohMyPi, "Oh My Pi"),
             (.zcode, "ZCode"),
             (.hermes, "Hermes"),
+            (.antigravity, "Antigravity"),
+            (.other, "Agent"),
         ]
         #expect(expectedNames.map { $0.0.rawValue }.sorted() == AgentTool.allCases.map(\.rawValue).sorted())
 
