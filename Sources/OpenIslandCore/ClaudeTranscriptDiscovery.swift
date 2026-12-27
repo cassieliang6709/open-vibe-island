@@ -217,7 +217,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             summary: summary,
             updatedAt: updatedAt,
             jumpTarget: JumpTarget(
-                terminalApp: entrypoint == "claude-desktop" ? "Claude.app" : "Unknown",
+                terminalApp: Self.terminalAppByEntrypoint[entrypoint ?? ""] ?? "Unknown",
                 workspaceName: workspaceName,
                 paneTitle: "Claude \(sessionID.prefix(8))",
                 workingDirectory: cwd
@@ -227,6 +227,11 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
     }
 
     private static let streamingChunkSize = 64 * 1_024
+
+    private static let terminalAppByEntrypoint = [
+        "claude-desktop": "Claude.app",
+        "orca": OrcaHost.appName,
+    ]
 
     private func extractCompleteLines(from buffer: inout Data) -> [String] {
         let newline = UInt8(ascii: "\n")

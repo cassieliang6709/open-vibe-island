@@ -73,11 +73,18 @@ struct AppModelWaitingOnYouDiaryTests {
             defaults.removeObject(forKey: AppModel.waitingOnYouDiaryLastDayKey)
         }
 
+        // Assigning `model.state` stamps the question with the wall clock, so
+        // the evening has to lie after "now": use tomorrow's.
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
-        let asked = calendar.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 18))!
-        let evening = calendar.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 21, minute: 1))!
-        let note = dir.appendingPathComponent("2026-12-04.md")
+        let asked = Date()
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: asked)!
+        let early = calendar.date(bySettingHour: 20, minute: 0, second: 0, of: tomorrow)!
+        let evening = calendar.date(bySettingHour: 21, minute: 1, second: 0, of: tomorrow)!
+        let day = calendar.dateComponents([.year, .month, .day], from: evening)
+        let note = dir.appendingPathComponent(
+            String(format: "%04d-%02d-%02d.md", day.year!, day.month!, day.day!)
+        )
         try "## 随手记\n\n## 今日待办\n\n- [ ] 事情\n\n## 今日完成\n".write(to: note, atomically: true, encoding: .utf8)
 
         let model = AppModel()
@@ -90,7 +97,6 @@ struct AppModelWaitingOnYouDiaryTests {
         ])
         model.refreshWaitingOnYou(now: asked)
 
-        let early = calendar.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 20))!
         model.writeWaitingOnYouDiaryIfDue(now: early, calendar: calendar)
         #expect(try String(contentsOf: note, encoding: .utf8).contains("等你回复") == false)
 

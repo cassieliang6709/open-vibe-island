@@ -33,6 +33,15 @@ final class ProcessMonitoringCoordinator {
     @ObservationIgnored
     var onCodexAppMaintenanceTick: (() -> Void)?
 
+    /// Whether the session finished a turn the user has not looked at yet.
+    @ObservationIgnored
+    var isUnseenFinished: ((AgentSession) -> Bool)?
+
+    /// Sessions Orca lists. It runs chats without a TTY, so process discovery
+    /// cannot see them.
+    @ObservationIgnored
+    var orcaAliveSessionIDs: Set<String> = []
+
     @ObservationIgnored
     let activeAgentProcessDiscovery = ActiveAgentProcessDiscovery()
 
@@ -58,6 +67,9 @@ final class ProcessMonitoringCoordinator {
     private static let openCodeDesktopStalenessTimeout: TimeInterval = 600  // 10 minutes
     private static let conductorStalenessTimeout: TimeInterval = 600  // 10 minutes
     private static let hermesStalenessTimeout: TimeInterval = 600  // 10 minutes
+    private static let orcaStalenessTimeout: TimeInterval = 600  // 10 minutes
+    /// A finished session waits this long for the user to look at it.
+    private static let unseenFinishedTimeout: TimeInterval = 24 * 60 * 60
     private static let piHeartbeatTimeout: TimeInterval = 45
 
     static func monitoringPollInterval(
@@ -422,8 +434,7 @@ final class ProcessMonitoringCoordinator {
                 if session.isSessionEnded {
                     continue
                 }
-                let isStale = session.phase == .completed
-                    && session.updatedAt.addingTimeInterval(Self.codexAppStalenessTimeout) < Date.now
+                let isStale = self.isStale(session, after: Self.codexAppStalenessTimeout)
                 if isCodexAppRunning, !isStale {
                     aliveIDs.insert(session.id)
                 }
@@ -507,8 +518,7 @@ final class ProcessMonitoringCoordinator {
         if isOpenCodeAppRunning {
             for session in trackedOpenCodeSessions where session.jumpTarget?.terminalApp == "OpenCode.app" {
                 if session.isSessionEnded { continue }
-                let isStale = session.phase == .completed
-                    && session.updatedAt.addingTimeInterval(Self.openCodeDesktopStalenessTimeout) < Date.now
+                let isStale = self.isStale(session, after: Self.openCodeDesktopStalenessTimeout)
                 if !isStale {
                     aliveIDs.insert(session.id)
                 }
@@ -610,8 +620,7 @@ final class ProcessMonitoringCoordinator {
         if hasHermesProcess {
             for session in sessions
             where session.tool == .hermes && !session.isDemoSession && !session.isSessionEnded {
-                let isStale = session.phase == .completed
-                    && session.updatedAt.addingTimeInterval(Self.hermesStalenessTimeout) < Date.now
+                let isStale = self.isStale(session, after: Self.hermesStalenessTimeout)
                 if !isStale {
                     aliveIDs.insert(session.id)
                 }
@@ -645,8 +654,7 @@ final class ProcessMonitoringCoordinator {
             for session in trackedCursorSessions where !claimedCursorSessionIDs.contains(session.id) {
                 if session.isSessionEnded { continue }
                 if normalizedTTYForMatching(session.jumpTarget?.terminalTTY) != nil { continue }
-                let isStale = session.phase == .completed
-                    && session.updatedAt.addingTimeInterval(Self.cursorStalenessTimeout) < Date.now
+                let isStale = self.isStale(session, after: Self.cursorStalenessTimeout)
                 if !isStale {
                     aliveIDs.insert(session.id)
                 }
@@ -669,8 +677,7 @@ final class ProcessMonitoringCoordinator {
                 && !session.isDemoSession
                 && session.jumpTarget?.terminalApp == "Claude.app" {
                 if session.isSessionEnded { continue }
-                let isStale = session.phase == .completed
-                    && session.updatedAt.addingTimeInterval(Self.claudeDesktopStalenessTimeout) < Date.now
+                let isStale = self.isStale(session, after: Self.claudeDesktopStalenessTimeout)
                 if !isStale {
                     aliveIDs.insert(session.id)
                 }
@@ -694,11 +701,21 @@ final class ProcessMonitoringCoordinator {
                 && !session.isDemoSession
                 && session.jumpTarget?.terminalApp == "Conductor" {
                 if session.isSessionEnded { continue }
-                let isStale = session.phase == .completed
-                    && session.updatedAt.addingTimeInterval(Self.conductorStalenessTimeout) < Date.now
+                let isStale = self.isStale(session, after: Self.conductorStalenessTimeout)
                 if !isStale {
                     aliveIDs.insert(session.id)
                 }
+            }
+        }
+
+        // Orca sessions: normally kept alive by Orca's own list. The app-level
+        // fallback covers new sessions until the next poll, and a missing CLI.
+        aliveIDs.formUnion(orcaAliveSessionIDs)
+        if Self.isOrcaAppRunning() {
+            for session in sessions
+            where session.isHostedByOrca && !session.isListedByOrcaOnly && session.isHookManaged
+                && !session.isSessionEnded && !isStale(session, after: Self.orcaStalenessTimeout) {
+                aliveIDs.insert(session.id)
             }
         }
 
@@ -709,6 +726,15 @@ final class ProcessMonitoringCoordinator {
         }
 
         return aliveIDs
+    }
+
+    /// Desktop apps never say that a conversation was closed, so finished
+    /// sessions expire, but not before the user had a chance to see them.
+    private func isStale(_ session: AgentSession, after timeout: TimeInterval) -> Bool {
+        guard session.phase == .completed else { return false }
+        let isUnseen = isUnseenFinished?(session) ?? false
+        let limit = isUnseen ? Self.unseenFinishedTimeout : timeout
+        return session.updatedAt.addingTimeInterval(limit) < Date.now
     }
 
     private enum OpenCodeMatchResult {
@@ -895,7 +921,7 @@ final class ProcessMonitoringCoordinator {
             process.tool == .claudeCode
         }
         let trackedClaudeSessions = existingSessions.filter { session in
-            session.tool == .claudeCode && !isSyntheticClaudeSession(session)
+            session.tool == .claudeCode && !isSyntheticClaudeSession(session) && !session.isListedByOrcaOnly
         }
 
         let representedProcessKeys = representedClaudeProcessKeys(
@@ -1119,7 +1145,7 @@ final class ProcessMonitoringCoordinator {
         activeProcesses: [ActiveProcessSnapshot]
     ) -> Set<String> {
         let trackedClaudeSessions = sessions.filter { session in
-            session.tool == .claudeCode && !isSyntheticClaudeSession(session)
+            session.tool == .claudeCode && !isSyntheticClaudeSession(session) && !session.isListedByOrcaOnly
         }
 
         var representedProcessKeys: Set<String> = []
@@ -1276,6 +1302,7 @@ final class ProcessMonitoringCoordinator {
                 let session = sessions[index]
                 guard session.tool == .claudeCode,
                       !isSyntheticClaudeSession(session),
+                      !session.isListedByOrcaOnly,
                       let jumpTarget = session.jumpTarget,
                       normalizedPathForMatching(jumpTarget.workingDirectory) == processCWD,
                       normalizedTTYForMatching(jumpTarget.terminalTTY) != normalizedTTYForMatching(processTTY) else {
@@ -1496,6 +1523,13 @@ final class ProcessMonitoringCoordinator {
         }
     }
 
+    /// Uses `NSWorkspace` for the same reason as ``isClaudeDesktopAppRunning()``.
+    static func isOrcaAppRunning() -> Bool {
+        NSWorkspace.shared.runningApplications.contains { app in
+            app.bundleIdentifier == OrcaHost.bundleIdentifier
+        }
+    }
+
     private func processIdentityKey(_ process: ActiveProcessSnapshot) -> String {
         [
             process.sessionID,
@@ -1608,6 +1642,8 @@ final class ProcessMonitoringCoordinator {
             return "RustRover"
         case "conductor":
             return "Conductor"
+        case "orca":
+            return OrcaHost.appName
         default:
             return nil
         }
@@ -1658,6 +1694,8 @@ final class ProcessMonitoringCoordinator {
             return "ZCode \(session.id.prefix(8))"
         case .hermes:
             return "Hermes \(session.id.prefix(8))"
+        case .antigravity, .other:
+            return "\(session.tool.displayName) \(session.id.prefix(8))"
         }
     }
 }

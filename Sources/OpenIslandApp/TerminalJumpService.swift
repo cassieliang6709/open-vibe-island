@@ -8,6 +8,8 @@ struct TerminalJumpService {
     typealias OpenAction = @Sendable ([String]) throws -> Void
     typealias AppleScriptRunner = @Sendable (String) throws -> String
     typealias ProcessRunner = @Sendable (String, [String]) -> Bool
+    /// Takes an Orca session id or pane key; false when Orca cannot show it.
+    typealias OrcaAgentFocuser = @Sendable (String) -> Bool
     typealias WarpFocusedPaneReader = @Sendable () -> String?
     typealias WarpTabCountReader = @Sendable () -> Int
     /// Returns true when Warp is the system's frontmost app and ready to
@@ -148,6 +150,11 @@ struct TerminalJumpService {
             aliases: ["conductor"]
         ),
         TerminalAppDescriptor(
+            displayName: OrcaHost.appName,
+            bundleIdentifier: OrcaHost.bundleIdentifier,
+            aliases: ["orca"]
+        ),
+        TerminalAppDescriptor(
             displayName: "IntelliJ IDEA",
             bundleIdentifier: "com.jetbrains.intellij",
             aliases: ["intellij", "idea"]
@@ -237,6 +244,7 @@ struct TerminalJumpService {
     private let openAction: OpenAction
     private let appleScriptRunner: AppleScriptRunner
     private let processRunner: ProcessRunner
+    private let orcaAgentFocuser: OrcaAgentFocuser
     private let warpFocusedPaneReader: WarpFocusedPaneReader
     private let warpTabCountReader: WarpTabCountReader
     private let warpKeystroker: KeystrokeInjector
@@ -252,6 +260,7 @@ struct TerminalJumpService {
         openAction: @escaping OpenAction = Self.defaultOpenAction(arguments:),
         appleScriptRunner: @escaping AppleScriptRunner = Self.defaultAppleScriptRunner(script:),
         processRunner: @escaping ProcessRunner = Self.defaultProcessRunner(executable:arguments:),
+        orcaAgentFocuser: @escaping OrcaAgentFocuser = { OrcaCLI.installed()?.focusAgent(reference: $0) ?? false },
         warpFocusedPaneReader: @escaping WarpFocusedPaneReader = { WarpSQLiteReader().currentFocusedPaneUUID() },
         warpTabCountReader: @escaping WarpTabCountReader = { WarpSQLiteReader().tabCountInActiveWindow() },
         warpKeystroker: KeystrokeInjector = DefaultKeystrokeInjector(),
@@ -268,6 +277,7 @@ struct TerminalJumpService {
         self.openAction = openAction
         self.appleScriptRunner = appleScriptRunner
         self.processRunner = processRunner
+        self.orcaAgentFocuser = orcaAgentFocuser
         self.warpFocusedPaneReader = warpFocusedPaneReader
         self.warpTabCountReader = warpTabCountReader
         self.warpKeystroker = warpKeystroker
@@ -391,6 +401,12 @@ struct TerminalJumpService {
                 // No per-session deep link; bring the app forward, like Claude.app.
                 try openAction(["-b", "com.conductor.app"])
                 return "Activated Conductor."
+            case OrcaHost.bundleIdentifier:
+                try openAction(["-b", OrcaHost.bundleIdentifier])
+                if let reference = target.terminalSessionID, orcaAgentFocuser(reference) {
+                    return "Opened the session in Orca."
+                }
+                return "Activated Orca."
             case "com.googlecode.iterm2":
                 if try jumpToITermSession(target) {
                     return "Focused the matching iTerm session."

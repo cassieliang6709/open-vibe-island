@@ -205,6 +205,31 @@ struct TerminalJumpServiceTests {
         #expect(openedArguments.values.isEmpty)
     }
 
+    @Test(arguments: [(true, "Opened the session in Orca."), (false, "Activated Orca.")])
+    func orcaJumpOpensTheSessionWhenOrcaCanShowIt(canFocus: Bool, expected: String) throws {
+        let openedArguments = OpenedArgumentsBox()
+        let focused = OpenedArgumentsBox()
+        let service = TerminalJumpService(
+            applicationResolver: { URL(fileURLWithPath: "/Applications/\($0).app") },
+            appRunningChecker: { _ in true },
+            openAction: { openedArguments.values.append($0) },
+            appleScriptRunner: { _ in "" },
+            processRunner: { _, _ in false },
+            orcaAgentFocuser: { reference in
+                focused.values.append([reference])
+                return canFocus
+            }
+        )
+
+        let result = try service.jump(
+            to: JumpTarget(terminalApp: "Orca", workspaceName: "repo", paneTitle: "", terminalSessionID: "chat-1")
+        )
+
+        #expect(result == expected)
+        #expect(openedArguments.values == [["-b", "com.stablyai.orca"]])
+        #expect(focused.values == [["chat-1"]])
+    }
+
     @Test
     func openCodeDesktopJumpActivatesDesktopApp() throws {
         let openedArguments = OpenedArgumentsBox()

@@ -16,6 +16,9 @@ public enum AgentTool: String, CaseIterable, Codable, Sendable {
     case ohMyPi
     case zcode
     case hermes
+    case antigravity
+    /// An agent another host reports that Open Island has no integration for.
+    case other
 
     public var displayName: String {
         switch self {
@@ -49,6 +52,10 @@ public enum AgentTool: String, CaseIterable, Codable, Sendable {
             "ZCode"
         case .hermes:
             "Hermes"
+        case .antigravity:
+            "Antigravity"
+        case .other:
+            "Agent"
         }
     }
 
@@ -84,6 +91,10 @@ public enum AgentTool: String, CaseIterable, Codable, Sendable {
             "ZCODE"
         case .hermes:
             "HERMES"
+        case .antigravity:
+            "ANTIGRAVITY"
+        case .other:
+            "AGENT"
         }
     }
 
@@ -117,6 +128,8 @@ public enum AgentTool: String, CaseIterable, Codable, Sendable {
         case .ohMyPi:     "#f472b6"
         case .zcode:      "#2dd4bf"
         case .hermes:     "#38bdf8"
+        case .antigravity: "#5b8def"
+        case .other:      "#9ca3af"
         }
     }
 }
@@ -560,6 +573,19 @@ public extension AgentSession {
 
     var isTrackedLiveSession: Bool {
         !isDemoSession
+    }
+
+    /// Whether this session represents a subagent (worktree agent) that should
+    /// not appear as a separate entry in the session list.  The parent session
+    /// already tracks subagents via `claudeMetadata.activeSubagents`.
+    ///
+    /// Note: `claudeMetadata.agentID` is NOT a reliable signal here because
+    /// SubagentStart hooks set `agent_id` on the *parent* session's metadata.
+    var isSubagentSession: Bool {
+        if let path = claudeMetadata?.transcriptPath, path.contains("/subagents/") {
+            return true
+        }
+        return false
     }
 
     var isTrackedLiveCodexSession: Bool {
