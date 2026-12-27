@@ -53,6 +53,7 @@ final class AppModel {
             pruneAgentsGridObservationTicketsIfNeeded()
             bridgeServer.updateStateSnapshot(state)
             refreshWaitingOnYou()
+            refreshSessionAttention()
         }
     }
     @ObservationIgnored private var _cachedSessionBuckets: (primary: [AgentSession], overflow: [AgentSession])?
@@ -62,6 +63,10 @@ final class AppModel {
     var waitingOnYouSessionIDs: [String] = []
     @ObservationIgnored var waitingOnYouTracker = WaitingOnYouTracker()
     @ObservationIgnored var waitingOnYouTickTask: Task<Void, Never>?
+    /// What the user has looked at. See `AppModel+SessionGroups.swift`.
+    var sessionAttentionLog: SessionAttentionLog?
+    let sessionSources = SessionSourceCoordinator()
+    @ObservationIgnored var resultLineCache: [String: (reply: String, line: String?)] = [:]
     /// Notch focus timer. See `AppModel+FocusTimer.swift`.
     var focusTimer = FocusTimerState()
     /// Today's tasks for the notch panel.
@@ -805,6 +810,8 @@ final class AppModel {
             self?.discovery.maintainCodexAppSessionsIfNeeded()
         }
         refreshOverlayDisplayConfiguration()
+        restoreSessionAttention()
+        configureSessionSources()
         startWaitingOnYouTracking()
         restoreFocusTimer()
         hasFinishedInit = true
@@ -1426,10 +1433,12 @@ final class AppModel {
     }
 
     func jumpToFocusedSession() {
+        if let focusedSession { markFinishedSeen(focusedSession) }
         jump(to: focusedSession?.jumpTarget)
     }
 
     func jumpToSession(_ session: AgentSession) {
+        markFinishedSeen(session)
         guard let jumpTarget = session.jumpTarget,
               jumpTarget.terminalApp.lowercased() != "unknown" else {
             lastActionMessage = "Cannot jump: terminal app is unknown."
@@ -1481,6 +1490,8 @@ final class AppModel {
             return
         }
 
+        guard !opensInOrcaInsteadOfAnswering(session) else { return }
+
         let resolution = permissionResolution(for: approved)
         dismissNotificationSurfaceIfPresent(for: sessionID)
         state.resolvePermission(sessionID: session.id, resolution: resolution)
@@ -1499,6 +1510,8 @@ final class AppModel {
         guard let session = state.session(id: sessionID) else {
             return
         }
+
+        guard !opensInOrcaInsteadOfAnswering(session) else { return }
 
         let resolution: PermissionResolution
         let message: String
@@ -1803,6 +1816,7 @@ final class AppModel {
         // Reconcile attachments and start monitoring (requires sessions to be loaded).
         monitoring.reconcileSessionAttachments()
         monitoring.startMonitoringIfNeeded()
+        sessionSources.start()
     }
 
 

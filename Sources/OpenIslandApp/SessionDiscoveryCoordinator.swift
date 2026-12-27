@@ -562,7 +562,11 @@ final class SessionDiscoveryCoordinator {
         codexSessionPersistenceTask?.cancel()
 
         let records = state.sessions
-            .filter { $0.isTrackedLiveCodexSession && $0.updatedAt >= Date.now.addingTimeInterval(-86_400) }
+            .filter {
+                $0.isTrackedLiveCodexSession
+                    && !$0.isListedByOrcaOnly
+                    && $0.updatedAt >= Date.now.addingTimeInterval(-86_400)
+            }
             .map(CodexTrackedSessionRecord.init(session:))
         let store = codexSessionStore
 
@@ -579,6 +583,7 @@ final class SessionDiscoveryCoordinator {
             .filter {
                 $0.tool == .claudeCode
                     && $0.isTrackedLiveSession
+                    && !$0.isListedByOrcaOnly
                     && (prefix.isEmpty || !$0.id.hasPrefix(prefix))
                     && $0.updatedAt >= Date.now.addingTimeInterval(-86_400)
                     && ($0.jumpTarget != nil || $0.claudeMetadata?.transcriptPath != nil)
@@ -598,6 +603,7 @@ final class SessionDiscoveryCoordinator {
             .filter {
                 $0.tool == .openCode
                     && $0.isTrackedLiveSession
+                    && !$0.isListedByOrcaOnly
                     && $0.updatedAt >= Date.now.addingTimeInterval(-86_400)
             }
             .map(OpenCodeTrackedSessionRecord.init(session:))
@@ -615,6 +621,7 @@ final class SessionDiscoveryCoordinator {
             .filter {
                 $0.tool == .cursor
                     && $0.isTrackedLiveSession
+                    && !$0.isListedByOrcaOnly
                     && $0.updatedAt >= Date.now.addingTimeInterval(-86_400)
                     && ($0.jumpTarget != nil || $0.cursorMetadata?.conversationId != nil)
             }
@@ -632,6 +639,7 @@ final class SessionDiscoveryCoordinator {
             .filter {
                 ($0.tool == .pi || $0.tool == .ohMyPi)
                     && $0.isTrackedLiveSession
+                    && !$0.isListedByOrcaOnly
                     && !$0.isSessionEnded
                     && $0.updatedAt >= Date.now.addingTimeInterval(-86_400)
             }

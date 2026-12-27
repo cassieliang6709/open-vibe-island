@@ -39,6 +39,8 @@ public struct OrcaSessionMerger {
             let id: String
             if let index = indexByReference[reference] {
                 updatePhase(of: &result.sessions[index], from: agent)
+                result.sessions[index].isProcessAlive = true
+                result.sessions[index].processNotSeenCount = 0
                 id = result.sessions[index].id
             } else {
                 id = AgentSession.orcaListedIDPrefix + reference
