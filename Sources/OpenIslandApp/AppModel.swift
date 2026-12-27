@@ -62,6 +62,20 @@ final class AppModel {
     var waitingOnYouSessionIDs: [String] = []
     @ObservationIgnored var waitingOnYouTracker = WaitingOnYouTracker()
     @ObservationIgnored var waitingOnYouTickTask: Task<Void, Never>?
+    /// Notch focus timer. See `AppModel+FocusTimer.swift`.
+    var focusTimer = FocusTimerState()
+    var focusTimerEnabled = false {
+        didSet { focusTimerEnabledDidChange(from: oldValue) }
+    }
+    var focusTimerMinutes = FocusTimerState.defaultDurationMinutes {
+        didSet { focusTimerMinutesDidChange(from: oldValue) }
+    }
+    /// Unchecked todos from today's daily note, re-read when the card shows.
+    var focusTodos: [String] = []
+    /// Editable task for the next block.
+    var focusDraftTask = ""
+    @ObservationIgnored var focusTimerExpiryTask: Task<Void, Never>?
+    @ObservationIgnored var focusTimerActivity: NSObjectProtocol?
     /// Whether the "Done N" line under the session list is expanded.
     /// See `AppModel+CompletedFold.swift`.
     var showsFoldedCompletedSessions = false {
@@ -186,6 +200,12 @@ final class AppModel {
     /// True if at least one managed hook is currently present on disk.
     /// Drives the "configure agents" empty-state prompts in the island and
     /// the settings window.
+    /// Show the "no hooks installed" hint only once statuses have been read,
+    /// so it does not flash on every launch while discovery is still running.
+    var showsInstallHooksHint: Bool {
+        hooks.hasLoadedHookStatuses && !hasAnyInstalledAgent
+    }
+
     var hasAnyInstalledAgent: Bool {
         hooks.claudeHooksInstalled
             || hooks.codexHooksInstalled
@@ -449,7 +469,7 @@ final class AppModel {
     var openSettingsWindow: (() -> Void)?
 
     @ObservationIgnored
-    private var hasFinishedInit = false
+    private(set) var hasFinishedInit = false
 
     func appearancePreferences(for profile: IslandAppearanceDisplayProfile) -> IslandAppearancePreferences {
         switch profile {
@@ -780,6 +800,7 @@ final class AppModel {
         }
         refreshOverlayDisplayConfiguration()
         startWaitingOnYouTracking()
+        restoreFocusTimer()
         hasFinishedInit = true
     }
 
@@ -1316,7 +1337,7 @@ final class AppModel {
     }
     func refreshOverlayDisplayConfiguration() { overlay.refreshOverlayDisplayConfiguration() }
     func refreshOverlayPlacement() { overlay.refreshOverlayPlacement() }
-    private func refreshOverlayPlacementIfVisible() { overlay.refreshOverlayPlacementIfVisible() }
+    func refreshOverlayPlacementIfVisible() { overlay.refreshOverlayPlacementIfVisible() }
     func notePointerInsideIslandSurface() { overlay.notePointerInsideIslandSurface() }
     func handlePointerExitedIslandSurface() { overlay.handlePointerExitedIslandSurface() }
     private func presentNotificationSurface(_ surface: IslandSurface) { overlay.presentNotificationSurface(surface) }

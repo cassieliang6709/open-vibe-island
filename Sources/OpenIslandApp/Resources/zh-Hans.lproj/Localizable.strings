@@ -246,3 +246,24 @@
 
 /* Window Titles */
 "window.settings" = "Open Island 设置";
+
+/* Focus timer */
+"island.focus.next" = "接下来 %lld 分钟";
+"island.focus.placeholder" = "一句话写下要做的事";
+"island.focus.start" = "开始";
+"island.focus.pause" = "暂停";
+"island.focus.resume" = "继续";
+"island.focus.skip" = "提前结束";
+"island.focus.timeUp" = "时间到";
+"island.focus.doneQuestion" = "做完了吗？";
+"island.focus.done" = "做完了";
+"island.focus.notYet" = "还没";
+"island.focus.turnOn" = "打开专注计时";
+"island.focus.turnOff" = "关闭专注计时";
+"island.focus.todos" = "今日待办";
+"island.focus.notificationTitle" = "时间到";
+"island.focus.notificationBody" = "「%@」做完了吗？在刘海里选下一段要做的事。";
+"settings.focus.section" = "专注计时";
+"settings.focus.enabled" = "在刘海里显示专注计时";
+"settings.focus.minutes" = "每段时长：%lld 分钟";
+"settings.focus.footer" = "任务来自今天日记「## 今日待办」下没打勾的条目，只读不写。";

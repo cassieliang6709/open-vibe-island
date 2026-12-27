@@ -257,6 +257,9 @@ struct V6ClosedPill: View {
     /// Sessions waiting on the user; 0 hides the orange badge.
     var waitingCount: Int = 0
 
+    /// Active focus block: countdown and task beside the glyph.
+    var focus: FocusPillContent? = nil
+
     var body: some View {
         switch layout {
         case .external: externalBody
@@ -278,18 +281,36 @@ struct V6ClosedPill: View {
         switch layout {
         case .external:
             let glyphWidth: CGFloat = 24
-            let labelWidth = label.map { V6CenterLabelView.intrinsicWidth(of: $0) } ?? 0
+            let labelWidth = shownLabel.map { V6CenterLabelView.intrinsicWidth(of: $0) } ?? 0
             let rightWidth = rightSlot.map { V6RightSlotView.intrinsicWidth(of: $0) } ?? 0
-            let labelBlock = label == nil ? 0 : 6 + labelWidth
+            let labelBlock = shownLabel == nil ? 0 : 6 + labelWidth
+            let focusBlock = focus.map { 8 + $0.leadingWidth + 6 + $0.taskWidth } ?? 0
             let rightBlock = rightSlot == nil ? 0 : Self.innerGap + rightWidth
             let badgeGap = rightSlot == nil ? Self.innerGap : Self.badgeGap
             let badgeBlock = waitingCount > 0
                 ? badgeGap + WaitingOnYouBadge.intrinsicWidth(of: waitingCount)
                 : 0
-            return max(minWidth, pad * 2 + glyphWidth + labelBlock + rightBlock + badgeBlock)
+            return max(minWidth, pad * 2 + glyphWidth + labelBlock + focusBlock + rightBlock + badgeBlock)
         case .macbook:
-            return 44 + physicalNotchWidth + 44
+            return Self.macbookWingWidth(focus: focus, waitingCount: waitingCount, height: height) * 2
+                + physicalNotchWidth
         }
+    }
+
+    /// Width of each wing beside the physical notch. A focus block widens
+    /// both wings so the countdown and the whole task fit next to the notch.
+    static func macbookWingWidth(
+        focus: FocusPillContent?,
+        waitingCount: Int,
+        height: CGFloat = 32
+    ) -> CGFloat {
+        guard let focus else { return 44 }
+        return focus.macbookWingWidth(pad: height / 2, waitingCount: waitingCount)
+    }
+
+    /// The focus block replaces the center label on external displays.
+    private var shownLabel: String? {
+        focus == nil ? label : nil
     }
 
     // MARK: External (fluid)
@@ -305,10 +326,18 @@ struct V6ClosedPill: View {
                 UnifiedBars(mode: mode, size: 24)
                     .frame(width: glyphW, height: 24)
 
-                if let label {
-                    V6CenterLabelView(text: label)
+                if let shownLabel {
+                    V6CenterLabelView(text: shownLabel)
                         .padding(.leading, 6)
                         .transition(.opacity.combined(with: .move(edge: .leading)))
+                }
+
+                if let focus {
+                    FocusPillCountdown(content: focus)
+                        .padding(.leading, 8)
+                    FocusPillTask(content: focus)
+                        .frame(maxWidth: focus.taskWidth, alignment: .leading)
+                        .padding(.leading, 6)
                 }
 
                 Spacer(minLength: Self.innerGap)
@@ -334,13 +363,56 @@ struct V6ClosedPill: View {
                 AnyHashable(rightSlot.map(RightSlotKey.init) ?? .none),
                 AnyHashable(mode),
                 AnyHashable(waitingCount),
+                AnyHashable(focus?.task ?? ""),
+                AnyHashable(focus == nil),
             ])
         )
     }
 
     // MARK: MacBook (outer width locked)
 
+    @ViewBuilder
     private var macbookBody: some View {
+        if let focus {
+            macbookFocusBody(focus)
+        } else {
+            macbookDefaultBody
+        }
+    }
+
+    /// Left wing: glyph + countdown. Right wing: task (+ waiting badge).
+    private func macbookFocusBody(_ focus: FocusPillContent) -> some View {
+        let wingContent = Self.macbookWingWidth(focus: focus, waitingCount: waitingCount, height: height) - pad
+        return ZStack {
+            V6ClosedPillShape()
+                .fill(background)
+
+            HStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    UnifiedBars(mode: mode, size: 24)
+                        .frame(width: 24, height: 24)
+                    FocusPillCountdown(content: focus)
+                    Spacer(minLength: 0)
+                }
+                .frame(width: wingContent)
+
+                Spacer(minLength: 0)
+
+                HStack(spacing: 5) {
+                    Spacer(minLength: 0)
+                    FocusPillTask(content: focus)
+                    if waitingCount > 0 {
+                        WaitingOnYouBadge(count: waitingCount)
+                    }
+                }
+                .frame(width: wingContent)
+            }
+            .padding(.horizontal, pad)
+        }
+        .frame(width: resolvedWidth, height: height)
+    }
+
+    private var macbookDefaultBody: some View {
         return ZStack {
             V6ClosedPillShape()
                 .fill(background)

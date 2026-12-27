@@ -230,6 +230,28 @@ struct GeneralSettingsPane: View {
                 ))
             }
 
+            Section {
+                Toggle(lang.t("settings.focus.enabled"), isOn: Binding(
+                    get: { model.focusTimerEnabled },
+                    set: { model.focusTimerEnabled = $0 }
+                ))
+                Stepper(
+                    lang.t("settings.focus.minutes", model.focusTimerMinutes),
+                    value: Binding(
+                        get: { model.focusTimerMinutes },
+                        set: { model.focusTimerMinutes = $0 }
+                    ),
+                    in: AppModel.focusTimerMinutesRange
+                )
+                .disabled(!model.focusTimerEnabled)
+            } header: {
+                Text(lang.t("settings.focus.section"))
+            } footer: {
+                Text(lang.t("settings.focus.footer"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
         }
         .formStyle(.grouped)
         .navigationTitle(lang.t("settings.tab.general"))
@@ -436,7 +458,7 @@ struct SetupSettingsPane: View {
 
     var body: some View {
         Form {
-            if !model.hasAnyInstalledAgent {
+            if model.showsInstallHooksHint {
                 emptyStateBanner
             }
 

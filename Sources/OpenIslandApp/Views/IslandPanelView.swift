@@ -160,7 +160,7 @@ struct IslandPanelView: View {
     }
 
     private var openedHeaderButtonsWidth: CGFloat {
-        (Self.headerControlButtonSize * 3) + (Self.headerControlSpacing * 2)
+        (Self.headerControlButtonSize * 4) + (Self.headerControlSpacing * 3)
     }
 
     private var openedHeaderHorizontalPadding: CGFloat {
@@ -295,8 +295,13 @@ struct IslandPanelView: View {
             physicalNotchWidth: layout == .macbook ? physicalNotchWidth : 0,
             minWidth: 70,
             background: model.islandBackgroundStyle.color,
-            waitingCount: model.waitingOnYouSessionIDs.count
+            waitingCount: model.waitingOnYouSessionIDs.count,
+            focus: closedFocusContent
         )
+    }
+
+    private var closedFocusContent: FocusPillContent? {
+        model.closedFocusPillContent
     }
 
     @ViewBuilder
@@ -408,6 +413,17 @@ struct IslandPanelView: View {
     private var openedHeaderButtons: some View {
         HStack(spacing: Self.headerControlSpacing) {
             headerIconButton(
+                systemName: "timer",
+                tint: model.focusTimerEnabled ? V6Palette.paper.opacity(0.95) : .white.opacity(0.62),
+                accessibilityLabel: model.lang.t(model.focusTimerEnabled ? "island.focus.turnOff" : "island.focus.turnOn")
+            ) {
+                model.focusTimerEnabled.toggle()
+            }
+            // A click-opened panel is key; keep stray Space presses from
+            // flipping the timer while the user types elsewhere.
+            .focusable(false)
+
+            headerIconButton(
                 systemName: model.isSoundMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
                 tint: model.isSoundMuted ? .orange.opacity(0.92) : .white.opacity(0.62)
             ) {
@@ -447,7 +463,12 @@ struct IslandPanelView: View {
 
     private var openedContent: some View {
         VStack(spacing: 8) {
-            if !model.hasAnyInstalledAgent {
+            if model.showsFocusTimerCard {
+                FocusTimerSection(model: model, sideInset: sessionListSideInset)
+                    .onAppear { model.refreshFocusTodos() }
+            }
+
+            if model.showsInstallHooksHint {
                 installHooksHint
                     .padding(.horizontal, 18)
                     .padding(.top, 8)
@@ -2626,7 +2647,7 @@ private struct StructuredQuestionPromptView: View {
 /// NSTextField wrapper that fires `onSubmit` only when the IME composition
 /// is finished — pressing Enter during Chinese/Japanese IME composition
 /// confirms the candidate instead of submitting.
-private struct ReplyTextField: NSViewRepresentable {
+struct ReplyTextField: NSViewRepresentable {
     var placeholder: String
     @Binding var text: String
     var onSubmit: () -> Void

@@ -245,3 +245,24 @@
 
 /* Window Titles */
 "window.settings" = "Open Island 設定";
+
+/* Focus timer */
+"island.focus.next" = "接下來 %lld 分鐘";
+"island.focus.placeholder" = "一句話寫下要做的事";
+"island.focus.start" = "開始";
+"island.focus.pause" = "暫停";
+"island.focus.resume" = "繼續";
+"island.focus.skip" = "提前結束";
+"island.focus.timeUp" = "時間到";
+"island.focus.doneQuestion" = "做完了嗎？";
+"island.focus.done" = "做完了";
+"island.focus.notYet" = "還沒";
+"island.focus.turnOn" = "打開專注計時";
+"island.focus.turnOff" = "關閉專注計時";
+"island.focus.todos" = "今日待辦";
+"island.focus.notificationTitle" = "時間到";
+"island.focus.notificationBody" = "「%@」做完了嗎？在瀏海裡選下一段要做的事。";
+"settings.focus.section" = "專注計時";
+"settings.focus.enabled" = "在瀏海裡顯示專注計時";
+"settings.focus.minutes" = "每段時長：%lld 分鐘";
+"settings.focus.footer" = "任務來自今天日記「## 今日待办」下沒打勾的條目，只讀不寫。";

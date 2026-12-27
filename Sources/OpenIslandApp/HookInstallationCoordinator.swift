@@ -35,6 +35,9 @@ final class HookInstallationCoordinator {
     var ohMyPiExtensionStatus: PiExtensionInstallationStatus?
     var claudeStatusLineStatus: ClaudeStatusLineInstallationStatus?
     var claudeUsageSnapshot: ClaudeUsageSnapshot?
+    /// False until the first full status read finishes. Every status above
+    /// is nil before then, which must not be read as "nothing installed".
+    var hasLoadedHookStatuses = false
     var codexUsageSnapshot: CodexUsageSnapshot?
     var hooksBinaryURL: URL?
     var isCodexSetupBusy = false
@@ -864,6 +867,7 @@ final class HookInstallationCoordinator {
                 self.loadPiExtensionStatuses()
             }
         }
+        hasLoadedHookStatuses = true
     }
 
     func refreshOpenCodePluginStatus() {

@@ -182,6 +182,15 @@ final class OverlayPanelController {
         )
     }
 
+    /// Hands keyboard focus back to the frontmost app. A click-opened panel
+    /// is key; when a button inside it also closes the island (focus timer
+    /// Start), keystrokes would otherwise keep landing in the hidden panel.
+    func relinquishKeyFocus() {
+        guard let panel, panel.isKeyWindow else { return }
+        panel.orderOut(nil)
+        panel.orderFrontRegardless()
+    }
+
     private func presentPanel(_ panel: NSPanel, activates: Bool) {
         if activates {
             panel.makeKeyAndOrderFront(nil)
@@ -455,13 +464,17 @@ final class OverlayPanelController {
     nonisolated static func closedPanelWidth(
         notchWidth: CGFloat,
         isNotchedDisplay: Bool,
-        notchStatus: NotchStatus
+        notchStatus: NotchStatus,
+        focus: FocusPillContent? = nil,
+        waitingCount: Int = 0
     ) -> CGFloat {
         let popBonus: CGFloat = notchStatus == .popping ? 18 : 0
         if isNotchedDisplay {
-            return notchWidth + 88 + popBonus
+            let wing = V6ClosedPill.macbookWingWidth(focus: focus, waitingCount: waitingCount)
+            return notchWidth + wing * 2 + popBonus
         }
-        return 360 + popBonus
+        // The focus block adds up to ~230pt to the fluid external pill.
+        return (focus == nil ? 360 : 520) + popBonus
     }
 
     private func closedSurfaceRect(for model: AppModel) -> NSRect? {
@@ -525,11 +538,23 @@ final class OverlayPanelController {
         return Self.closedPanelWidth(
             notchWidth: notchWidth,
             isNotchedDisplay: isNotched,
-            notchStatus: model.notchStatus
+            notchStatus: model.notchStatus,
+            focus: model.closedFocusPillContent,
+            waitingCount: model.waitingOnYouSessionIDs.count
         )
     }
 
     private func openedContentHeight(for model: AppModel) -> CGFloat {
+        let focusHeight = model.showsFocusTimerCard
+            ? FocusTimerSection.height(for: model.focusTimer.phase) + Self.focusCardSpacing
+            : 0
+        return focusHeight + sessionContentHeight(for: model)
+    }
+
+    /// Gap between the focus card and the session content (VStack spacing).
+    private static let focusCardSpacing: CGFloat = 8
+
+    private func sessionContentHeight(for model: AppModel) -> CGFloat {
         let now = Date.now
         let visibleSessions = openedVisibleSessions(
             sessions: model.islandRowSessions

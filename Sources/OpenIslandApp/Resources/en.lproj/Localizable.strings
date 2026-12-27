@@ -246,3 +246,24 @@
 
 /* Window Titles */
 "window.settings" = "Open Island Settings";
+
+/* Focus timer */
+"island.focus.next" = "Next %lld min";
+"island.focus.placeholder" = "One line: what will you do?";
+"island.focus.start" = "Start";
+"island.focus.pause" = "Pause";
+"island.focus.resume" = "Resume";
+"island.focus.skip" = "End now";
+"island.focus.timeUp" = "Time's up";
+"island.focus.doneQuestion" = "Done?";
+"island.focus.done" = "Done";
+"island.focus.notYet" = "Not yet";
+"island.focus.turnOn" = "Turn on focus timer";
+"island.focus.turnOff" = "Turn off focus timer";
+"island.focus.todos" = "Today's todos";
+"island.focus.notificationTitle" = "Time's up";
+"island.focus.notificationBody" = "Done with “%@”? Pick the next 25 minutes in the notch.";
+"settings.focus.section" = "Focus timer";
+"settings.focus.enabled" = "Show focus timer in the notch";
+"settings.focus.minutes" = "Block length: %lld min";
+"settings.focus.footer" = "Tasks come from the unchecked items under “## 今日待办” in today's daily note. The note is only read.";
