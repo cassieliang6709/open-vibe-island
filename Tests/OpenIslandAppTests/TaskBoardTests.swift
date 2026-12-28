@@ -100,9 +100,12 @@ struct TaskBoardTests {
         #expect(board.minutes(for: current) == 15)
         #expect(board.upcoming.map(\.title) == ["发消息"])
 
+        #expect(!board.hasPendingDiaryWork)
         board.complete(current.id)
+        #expect(board.hasPendingDiaryWork)
         board.complete(current.id)
         await board.diaryWork?.value
+        #expect(!board.hasPendingDiaryWork)
         let written = try String(contentsOf: fixture.noteURL(for: noon), encoding: .utf8)
         #expect(written == note + "\n## 今日完成\n\n- 三件套\n")
     }

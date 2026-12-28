@@ -556,7 +556,8 @@ public final class BridgeServer: @unchecked Sendable {
                         summary: "Codex wants to run a shell command.",
                         affectedPath: payload.commandText ?? command,
                         primaryActionTitle: "Allow",
-                        secondaryActionTitle: "Deny"
+                        secondaryActionTitle: "Deny",
+                        fullText: payload.approvalText
                     ),
                     timestamp: .now
                 )
@@ -585,7 +586,8 @@ public final class BridgeServer: @unchecked Sendable {
                             primaryActionTitle: "Allow",
                             secondaryActionTitle: "Deny",
                             toolName: payload.toolName,
-                            toolUseID: payload.toolUseID
+                            toolUseID: payload.toolUseID,
+                            fullText: payload.approvalText
                         ),
                         timestamp: .now
                     )
@@ -774,7 +776,8 @@ public final class BridgeServer: @unchecked Sendable {
                                 secondaryActionTitle: "Deny",
                                 toolName: payload.toolName,
                                 toolUseID: claudeToolUseID(for: payload),
-                                suggestedUpdates: suggestions
+                                suggestedUpdates: suggestions,
+                                fullText: ApprovalText.make(from: payload.toolInput)
                             ),
                             timestamp: .now
                         )
@@ -1150,7 +1153,8 @@ public final class BridgeServer: @unchecked Sendable {
                             affectedPath: payload.toolInputPreview ?? payload.cwd,
                             primaryActionTitle: "Allow",
                             secondaryActionTitle: "Deny",
-                            toolName: payload.toolName
+                            toolName: payload.toolName,
+                            fullText: ApprovalText.make(fromJSON: payload.toolInput)
                         ),
                         timestamp: .now
                     )

@@ -287,7 +287,8 @@ public extension HermesHookPayload {
             primaryActionTitle: "Approve",
             secondaryActionTitle: "Deny",
             toolName: toolName,
-            toolUseID: extraValue(forKey: "tool_call_id")
+            toolUseID: extraValue(forKey: "tool_call_id"),
+            fullText: extraValue(forKey: "command") ?? ApprovalText.make(from: toolInput)
         )
     }
 

@@ -320,7 +320,9 @@ private enum DebugSessionFactory {
                 summary: "Allow exec_command to rewrite SettingsView.swift?",
                 affectedPath: "Sources/OpenIslandApp/Views/SettingsView.swift",
                 primaryActionTitle: "Allow",
-                secondaryActionTitle: "Deny"
+                secondaryActionTitle: "Deny",
+                toolName: "Bash",
+                fullText: "swift build --product OpenIslandApp && git push origin main --force-with-lease"
             ),
             jumpTarget: JumpTarget(
                 terminalApp: "Ghostty",

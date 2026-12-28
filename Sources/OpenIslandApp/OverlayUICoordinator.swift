@@ -193,9 +193,10 @@ final class OverlayUICoordinator {
             afterStateChange: { [weak self] in
                 self?.autoCollapseSurfaceHasBeenEntered = false
                 self?.isPointerInsideIslandSurface = false
-                self?.appModel?.measuredNotificationContentHeight = 0
+                self?.appModel?.measuredPanelContentHeight = 0
                 // The end-of-focus summary shows once.
                 self?.appModel?.focusSummaryItems = []
+                self?.appModel?.panelOpenedFromKeyboard = false
             }
         )
     }
@@ -222,7 +223,7 @@ final class OverlayUICoordinator {
         // Reset measured notification height when the surface changes so stale
         // measurements from a previous notification don't mis-size the new one.
         if surface != islandSurface {
-            appModel?.measuredNotificationContentHeight = 0
+            appModel?.measuredPanelContentHeight = 0
         }
 
         islandSurface = surface
@@ -387,7 +388,7 @@ final class OverlayUICoordinator {
             return
         }
 
-        appModel?.measuredNotificationContentHeight = 0
+        appModel?.measuredPanelContentHeight = 0
         NotificationSoundService.playNotification(isMuted: isSoundMuted)
         notchOpen(reason: .notification, surface: surface)
     }

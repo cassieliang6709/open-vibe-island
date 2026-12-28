@@ -908,6 +908,7 @@ struct CodexSessionTrackingTests {
                 transcriptPath: rolloutURL.path
             )
         ])
+        watcher.waitUntilIdle()
 
         try appendRolloutLine(
             rolloutLine(
@@ -1083,6 +1084,7 @@ struct CodexSessionTrackingTests {
                 transcriptPath: rolloutURL.path
             )
         ])
+        watcher.waitUntilIdle()
 
         try await Task.sleep(for: .milliseconds(200))
         watcher.stop()
@@ -1146,6 +1148,7 @@ struct CodexSessionTrackingTests {
                 transcriptPath: rolloutURL.path
             )
         ])
+        watcher.waitUntilIdle()
 
         try await Task.sleep(for: .milliseconds(200))
         watcher.stop()

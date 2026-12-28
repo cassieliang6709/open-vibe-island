@@ -33,7 +33,8 @@ final class OpenIslandAppDelegate: NSObject, NSApplicationDelegate {
                 shouldPerformBootAnimation: harnessLaunchConfiguration.shouldPerformBootAnimation,
                 loadRuntimeState: harnessLaunchConfiguration.scenario == nil
             )
-            if harnessLaunchConfiguration.scenario == nil {
+            // Demo scenarios get tasks only from a database named explicitly.
+            if harnessLaunchConfiguration.scenario == nil || AppModel.usesCustomTaskDatabase {
                 model.connectTaskBoard()
             }
             harnessRuntimeMonitor.recordMilestone("modelStarted")
@@ -77,6 +78,19 @@ final class OpenIslandAppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+    }
+
+    /// Quitting right after "Done" must not lose the line for the daily note.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard model.taskBoard.hasPendingDiaryWork else { return .terminateNow }
+        let deadline = Date.now.addingTimeInterval(2)
+        Task { @MainActor [model] in
+            while model.taskBoard.hasPendingDiaryWork, Date.now < deadline {
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

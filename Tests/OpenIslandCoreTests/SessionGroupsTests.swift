@@ -155,6 +155,21 @@ struct SessionGroupsTests {
     }
 
     @Test
+    func plainTextQuestionsWaitInsteadOfCountingAsFinished() {
+        var log = SessionAttentionLog(trackingStartedAt: launch)
+        let sessions = [
+            session("asks", .completed, at: at(1)),
+            session("done", .completed, at: at(2)),
+            session("approval", .waitingForApproval, at: at(3)),
+        ]
+        log.observe(sessions, now: at(3))
+        let groups = SessionGroups(sessions: sessions, log: log).movingToWaiting(["asks", "approval"])
+        #expect(groups.waiting.map(\.id) == ["approval", "asks"])
+        #expect(groups.unseenFinished.map(\.id) == ["done"])
+        #expect(groups.idle.isEmpty)
+    }
+
+    @Test
     func forgetsSessionsGoneForAWeek() {
         var log = SessionAttentionLog(trackingStartedAt: launch)
         log.observe([session("a", .completed, at: at(1))], now: at(1))

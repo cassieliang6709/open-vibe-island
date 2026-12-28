@@ -90,6 +90,8 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
         var currentToolInputPreview: String?
         var pendingToolUses: [String: (name: String, preview: String?)] = [:]
 
+        let timestampFormatter = ISO8601DateFormatter()
+
         let processLine: (String) -> Void = { line in
             guard let data = line.data(using: .utf8),
                   let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -117,7 +119,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             }
 
             if let timestampText = object["timestamp"] as? String,
-               let timestamp = ISO8601DateFormatter().date(from: timestampText) {
+               let timestamp = timestampFormatter.date(from: timestampText) {
                 updatedAt = timestamp
             }
 
@@ -173,11 +175,20 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
         }
 
         var buffer = Data()
-        while let chunk = try? fileHandle.read(upToCount: Self.streamingChunkSize),
-              !chunk.isEmpty {
-            buffer.append(chunk)
-            for line in extractCompleteLines(from: &buffer) {
-                processLine(line)
+        var reachedEnd = false
+        while !reachedEnd {
+            // This runs in one long task, so without a pool per chunk the
+            // Foundation temporaries of every transcript pile up until the end.
+            autoreleasepool {
+                guard let chunk = try? fileHandle.read(upToCount: Self.streamingChunkSize),
+                      !chunk.isEmpty else {
+                    reachedEnd = true
+                    return
+                }
+                buffer.append(chunk)
+                for line in JSONLineBuffer.takeCompleteLines(from: &buffer) {
+                    processLine(line)
+                }
             }
         }
 
@@ -232,18 +243,6 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
         "claude-desktop": "Claude.app",
         "orca": OrcaHost.appName,
     ]
-
-    private func extractCompleteLines(from buffer: inout Data) -> [String] {
-        let newline = UInt8(ascii: "\n")
-        var lines: [String] = []
-        while let newlineIndex = buffer.firstIndex(of: newline) {
-            let lineData = buffer.prefix(upTo: newlineIndex)
-            buffer.removeSubrange(...newlineIndex)
-            guard !lineData.isEmpty else { continue }
-            lines.append(String(decoding: lineData, as: UTF8.self))
-        }
-        return lines
-    }
 
     private func promptText(from content: Any?) -> String? {
         if let text = content as? String {

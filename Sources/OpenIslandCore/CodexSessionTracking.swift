@@ -590,7 +590,7 @@ public final class CodexRolloutDiscovery: @unchecked Sendable {
             buffer.append(chunk)
             bytesRead += chunk.count
             diagnostics.bytesRead += chunk.count
-            for line in extractCompleteLines(from: &buffer) {
+            for line in JSONLineBuffer.takeCompleteLines(from: &buffer) {
                 CodexRolloutReducer.apply(line: line, to: &snapshot)
                 if sessionMeta == nil {
                     sessionMeta = parseSessionMeta(fromLine: line)
@@ -706,17 +706,6 @@ public final class CodexRolloutDiscovery: @unchecked Sendable {
         )
     }
 
-    private func extractCompleteLines(from buffer: inout Data) -> [String] {
-        let newline = UInt8(ascii: "\n")
-        var lines: [String] = []
-        while let newlineIndex = buffer.firstIndex(of: newline) {
-            let lineData = buffer.prefix(upTo: newlineIndex)
-            buffer.removeSubrange(...newlineIndex)
-            guard !lineData.isEmpty else { continue }
-            lines.append(String(decoding: lineData, as: UTF8.self))
-        }
-        return lines
-    }
 }
 
 public struct CodexRolloutWatchTarget: Equatable, Sendable {
@@ -784,6 +773,13 @@ public enum CodexRolloutReducer {
     }
 
     public static func apply(line: String, to snapshot: inout CodexRolloutSnapshot) {
+        // Callers loop over whole rollouts; release each line's JSON right away.
+        autoreleasepool {
+            applyLine(line, to: &snapshot)
+        }
+    }
+
+    private static func applyLine(_ line: String, to snapshot: inout CodexRolloutSnapshot) {
         guard let object = jsonObject(for: line) else {
             return
         }
@@ -1644,13 +1640,21 @@ public final class CodexRolloutWatcher: @unchecked Sendable {
     }
 
     deinit {
-        stop()
+        // The last reference can be released on `queue`, where `stop()` would deadlock.
+        timer?.cancel()
     }
 
+    /// Returns immediately. Reading the rollouts can take seconds, and callers
+    /// are on the main thread.
     public func sync(targets: [CodexRolloutWatchTarget]) {
-        queue.sync {
-            syncLocked(targets: targets)
+        queue.async { [weak self] in
+            self?.syncLocked(targets: targets)
         }
+    }
+
+    /// Blocks until every earlier `sync(targets:)` has finished. For tests.
+    func waitUntilIdle() {
+        queue.sync {}
     }
 
     public func stop() {
@@ -1746,7 +1750,7 @@ public final class CodexRolloutWatcher: @unchecked Sendable {
                 observation.shouldTrimLeadingPartialLine = false
             }
 
-            let lines = completeLines(from: &observation.pendingBuffer)
+            let lines = JSONLineBuffer.takeCompleteLines(from: &observation.pendingBuffer)
             guard !lines.isEmpty else {
                 return []
             }
@@ -1763,24 +1767,6 @@ public final class CodexRolloutWatcher: @unchecked Sendable {
         } catch {
             return []
         }
-    }
-
-    private func completeLines(from buffer: inout Data) -> [String] {
-        let newline = UInt8(ascii: "\n")
-        var lines: [String] = []
-
-        while let newlineIndex = buffer.firstIndex(of: newline) {
-            let lineData = buffer.prefix(upTo: newlineIndex)
-            buffer.removeSubrange(...newlineIndex)
-
-            guard !lineData.isEmpty else {
-                continue
-            }
-
-            lines.append(String(decoding: lineData, as: UTF8.self))
-        }
-
-        return lines
     }
 
     private func makeObservation(for target: CodexRolloutWatchTarget) -> Observation {
@@ -1856,7 +1842,7 @@ public final class CodexRolloutWatcher: @unchecked Sendable {
                 buffer.append(data)
                 bytesRemaining -= UInt64(data.count)
 
-                let lines = completeLines(from: &buffer)
+                let lines = JSONLineBuffer.takeCompleteLines(from: &buffer)
                 guard !lines.isEmpty else {
                     continue
                 }
@@ -1887,7 +1873,7 @@ public final class CodexRolloutWatcher: @unchecked Sendable {
                 trimLeadingPartialLine(from: &buffer)
             }
 
-            let tailSnapshot = CodexRolloutReducer.snapshot(for: completeLines(from: &buffer))
+            let tailSnapshot = CodexRolloutReducer.snapshot(for: JSONLineBuffer.takeCompleteLines(from: &buffer))
             return tailSnapshot.lastUserPrompt
         } catch {
             return nil
@@ -1921,7 +1907,13 @@ private func codexRolloutParseTimestamp(_ string: String?) -> Date? {
         return nil
     }
 
+    return codexRolloutTimestampFormatter.date(from: string)
+}
+
+/// Creating a formatter per line dominated parsing. `ISO8601DateFormatter` is
+/// thread-safe and this one is never reconfigured.
+private nonisolated(unsafe) let codexRolloutTimestampFormatter: ISO8601DateFormatter = {
     let formatter = ISO8601DateFormatter()
     formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    return formatter.date(from: string)
-}
+    return formatter
+}()

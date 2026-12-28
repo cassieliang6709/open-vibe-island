@@ -39,6 +39,10 @@ extension AppModel {
 
     // MARK: - Lifecycle
 
+    static var usesCustomTaskDatabase: Bool {
+        !(ProcessInfo.processInfo.environment[taskDatabaseEnvironmentKey] ?? "").isEmpty
+    }
+
     /// Opens the shared task database. Only the running app calls this;
     /// models built in tests and harness scenarios keep an empty board.
     func connectTaskBoard() {
@@ -132,7 +136,8 @@ extension AppModel {
 
     /// Starts the board's current task for its own minutes. Text typed into
     /// `focusDraftTask` wins: it runs as that task, added to today if new.
-    func startFocusBlock(now: Date = .now) {
+    /// `minutes` overrides the task's own length for this block.
+    func startFocusBlock(minutes: Int? = nil, now: Date = .now) {
         guard !FocusModePolicy.isFocusPhase(focusTimer.phase) else { return }
         let draft = focusDraftTask.trimmingCharacters(in: .whitespacesAndNewlines)
         let typed = draft.isEmpty || draft == focusDraftPrefill ? nil : draft
@@ -140,7 +145,7 @@ extension AppModel {
             beginFocusBlock(title: draft, task: nil, minutes: focusTimerMinutes, now: now)
             return
         }
-        beginFocusBlock(title: task.title, task: task, minutes: taskBoard.minutes(for: task), now: now)
+        beginFocusBlock(title: task.title, task: task, minutes: minutes ?? taskBoard.minutes(for: task), now: now)
     }
 
     /// "再来 15 分钟": runs the task that just ended for `minutes` more.
@@ -356,9 +361,13 @@ extension AppModel {
 }
 
 extension AppModel {
-    /// Focus block shown in the closed island, or nil when no block is active.
+    /// Running block in the closed island, else the task that is up next.
     var closedFocusPillContent: FocusPillContent? {
-        guard focusTimerEnabled, focusTimer.isActive else { return nil }
+        guard focusTimerEnabled, focusTimer.isActive else {
+            return taskBoard.current.map {
+                FocusPillContent(task: $0.title, phase: .idle, timeUpText: "", startText: upcomingStartText)
+            }
+        }
         return FocusPillContent(
             task: focusTimer.task,
             phase: focusTimer.phase,

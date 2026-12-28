@@ -45,6 +45,9 @@ final class TaskBoard {
     /// Last queued diary read or write. They run one after another, off the
     /// main thread; tests await it.
     @ObservationIgnored private(set) var diaryWork: Task<Void, Never>?
+    @ObservationIgnored private var pendingDiaryWork = 0
+    /// True while a finished task may not have reached the note yet.
+    var hasPendingDiaryWork: Bool { pendingDiaryWork > 0 }
     /// Called after `current` may have changed.
     @ObservationIgnored var onReload: (() -> Void)?
 
@@ -246,6 +249,7 @@ final class TaskBoard {
         completion: @escaping @MainActor () -> Void = {}
     ) {
         let previous = diaryWork
+        pendingDiaryWork += 1
         diaryWork = Task { @MainActor in
             await previous?.value
             await Task.detached(priority: .utility) {
@@ -255,6 +259,7 @@ final class TaskBoard {
                     taskBoardLog.error("Diary sync failed: \(error.localizedDescription, privacy: .public)")
                 }
             }.value
+            self.pendingDiaryWork -= 1
             completion()
         }
     }

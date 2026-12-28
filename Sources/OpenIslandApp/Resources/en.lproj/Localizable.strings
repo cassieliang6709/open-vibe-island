@@ -276,3 +276,35 @@
 "island.focusSummary.completion" = "Done";
 "island.focusSummary.justNow" = "now";
 "island.focusSummary.minutesAgo" = "%lld min";
+
+/* Notch panel */
+"panel.today.done" = "All done for today";
+"panel.start" = "Start %lld min";
+"panel.queue" = "%lld in a row";
+"panel.cancel" = "Cancel";
+"panel.finish" = "Done";
+"panel.minutes" = "%lld min";
+"panel.add" = "Add a task";
+"panel.moreTasks" = "%lld more";
+"panel.moreWaiting" = "%lld more waiting for you";
+"panel.complete" = "Complete %@";
+"panel.enqueue" = "Queue %@";
+"panel.runs" = "%1$@ runs";
+"panel.asks" = "%1$@ asks: %2$@";
+"panel.replies" = "%@ is waiting for your reply";
+"panel.deny" = "Deny";
+"panel.allow" = "Allow";
+"panel.review" = "Review";
+"panel.answer" = "Answer";
+"panel.open" = "Open";
+"panel.submit" = "Submit";
+"panel.write" = "Write your own";
+"panel.finished" = "%lld finished";
+"panel.seen" = "Got it";
+"panel.running" = "%lld running";
+"panel.idle" = "%lld idle";
+"panel.join" = ", ";
+"panel.pause" = "Pause";
+"panel.resume" = "Resume";
+"panel.extend" = "%lld more min";
+"panel.always" = "Always allow %@";

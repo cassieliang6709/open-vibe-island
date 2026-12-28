@@ -11,6 +11,8 @@ struct FocusPillContent: Equatable {
     var phase: FocusTimerState.Phase
     /// Localized "Done?" shown once the block has ended.
     var timeUpText: String
+    /// "14:00", only in the last minutes before the task's own start time.
+    var startText: String?
 
     static var font: NSFont { NSFont.systemFont(ofSize: 11.5, weight: .medium) }
     static let countdownWidth: CGFloat = 40
@@ -19,8 +21,18 @@ struct FocusPillContent: Equatable {
     /// Widest task beside a physical notch; longer tasks truncate.
     static let macbookTaskMaxWidth: CGFloat = 260
     static let externalTaskMaxWidth: CGFloat = 170
+    /// At rest the pill stays narrow, to leave the menu bar alone.
+    static let restingTaskMaxWidth: CGFloat = 120
+    static let startNotice: TimeInterval = 5 * 60
 
-    init(task: String, phase: FocusTimerState.Phase, timeUpText: String) {
+    /// The start time to show at `now`, or nil outside the notice window.
+    static func startText(for start: Date?, now: Date) -> String? {
+        guard let start, start >= now, start.timeIntervalSince(now) <= startNotice else { return nil }
+        return DayBand.clock(start)
+    }
+
+    init(task: String, phase: FocusTimerState.Phase, timeUpText: String, startText: String? = nil) {
+        self.startText = startText
         self.task = Self.compactTask(task)
         self.phase = phase
         self.timeUpText = timeUpText
@@ -35,12 +47,12 @@ struct FocusPillContent: Equatable {
         return rest.isEmpty ? task : rest
     }
 
-    private var measuredTaskWidth: CGFloat {
+    var measuredTaskWidth: CGFloat {
         ceil((task as NSString).size(withAttributes: [.font: Self.font]).width)
     }
 
     var taskWidth: CGFloat {
-        min(measuredTaskWidth, Self.externalTaskMaxWidth)
+        min(measuredTaskWidth, phase == .idle ? Self.restingTaskMaxWidth : Self.externalTaskMaxWidth)
     }
 
     /// Width of each wing beside a physical notch, sized so the whole task
@@ -48,15 +60,17 @@ struct FocusPillContent: Equatable {
     func macbookWingWidth(pad: CGFloat, waitingCount: Int) -> CGFloat {
         let badge = waitingCount > 0 ? 5 + WaitingOnYouBadge.intrinsicWidth(of: waitingCount) : 0
         // The right wing is `Spacer + 5 + task`, so the stack spacing counts too.
-        let right = 5 + min(measuredTaskWidth, Self.macbookTaskMaxWidth) + badge + pad
+        let widest = phase == .idle ? Self.restingTaskMaxWidth : Self.macbookTaskMaxWidth
+        let right = 5 + min(measuredTaskWidth, widest) + badge + pad
         let left = 24 + 6 + leadingWidth + pad
-        return max(Self.macbookMinWingWidth, right, left)
+        return max(phase == .idle ? 44 : Self.macbookMinWingWidth, right, left)
     }
 
     var leadingWidth: CGFloat {
         if phase == .timeUp {
             return ceil((timeUpText as NSString).size(withAttributes: [.font: Self.font]).width) + 2
         }
+        if phase == .idle, startText == nil { return 0 }
         return Self.countdownWidth
     }
 }
@@ -74,11 +88,16 @@ struct FocusPillCountdown: View {
         case .timeUp:
             Text(content.timeUpText)
                 .font(Font(FocusPillContent.font))
-                .foregroundStyle(WaitingOnYouBadge.fill)
+                .foregroundStyle(V6Palette.paper)
                 .lineLimit(1)
                 .fixedSize()
         case .idle:
-            EmptyView()
+            if let startText = content.startText {
+                Text(startText)
+                    .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(V6Palette.paper.opacity(0.92))
+                    .fixedSize()
+            }
         }
     }
 

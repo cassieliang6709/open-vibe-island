@@ -433,6 +433,10 @@ public extension CodexHookPayload {
         toolInput?.command
     }
 
+    var approvalText: String? {
+        ApprovalText.make(from: toolInput?.rawValue) ?? commandText
+    }
+
     var commandPreview: String? {
         clipped(commandText)
     }

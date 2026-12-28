@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 import Testing
 @testable import OpenIslandApp
 
@@ -8,6 +8,19 @@ struct FocusPillContentTests {
         #expect(FocusPillContent.compactTask("9:00-9:30 Email") == "Email")
         #expect(FocusPillContent.compactTask("Write 14:00–15:00 notes") == "Write 14:00–15:00 notes")
         #expect(FocusPillContent.compactTask("14:00–14:15") == "14:00–14:15")
+    }
+
+    @Test func startTimeShowsOnlyInTheLastFiveMinutes() {
+        let start = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 14))!
+        #expect(FocusPillContent.startText(for: start, now: start.addingTimeInterval(-299)) == "14:00")
+        #expect(FocusPillContent.startText(for: start, now: start.addingTimeInterval(-301)) == nil)
+        #expect(FocusPillContent.startText(for: start, now: start.addingTimeInterval(1)) == nil)
+        #expect(FocusPillContent.startText(for: nil, now: start) == nil)
+    }
+
+    @Test func restingPillStaysNarrow() {
+        let long = FocusPillContent(task: String(repeating: "长任务", count: 20), phase: .idle, timeUpText: "")
+        #expect(long.macbookWingWidth(pad: 16, waitingCount: 0) == 5 + FocusPillContent.restingTaskMaxWidth + 16)
     }
 
     @Test func focusWidensTheNotchedHitArea() {

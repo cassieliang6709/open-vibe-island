@@ -1431,7 +1431,7 @@ struct AppModelSessionListTests {
     }
 
 
-    /// Regression test: `measuredNotificationContentHeight` MUST be cleared when the
+    /// Regression test: `measuredPanelContentHeight` MUST be cleared when the
     /// surface changes to a different session, to avoid sizing the new card with stale
     /// measurements from the previous one.
     @Test
@@ -1477,7 +1477,7 @@ struct AppModelSessionListTests {
         model.notchStatus = .opened
         model.notchOpenReason = .notification
         model.islandSurface = surfaceA
-        model.measuredNotificationContentHeight = 320
+        model.measuredPanelContentHeight = 320
 
         model.notchClose()
 
@@ -1485,7 +1485,7 @@ struct AppModelSessionListTests {
         model.notchOpen(reason: .notification, surface: surfaceB)
 
         #expect(
-            model.measuredNotificationContentHeight == 0,
+            model.measuredPanelContentHeight == 0,
             "Switching to a different session's card must clear the stale measurement from the previous session to prevent wrong initial panel sizing."
         )
     }
@@ -1520,7 +1520,7 @@ struct AppModelSessionListTests {
         model.notchStatus = .opened
         model.notchOpenReason = .notification
         model.islandSurface = surface
-        model.measuredNotificationContentHeight = 360
+        model.measuredPanelContentHeight = 360
 
         model.overlay.presentNotificationSurface(surface)
 
@@ -1529,7 +1529,7 @@ struct AppModelSessionListTests {
         #expect(model.islandSurface == surface)
         #expect(model.activeIslandCardSession?.phase == .completed)
         #expect(
-            model.measuredNotificationContentHeight == 0,
+            model.measuredPanelContentHeight == 0,
             "Replacing a notification with different content for the same session must discard the previous card's measured height."
         )
     }
@@ -1572,7 +1572,7 @@ struct AppModelSessionListTests {
         model.notchStatus = .opened
         model.notchOpenReason = .notification
         model.islandSurface = currentSurface
-        model.measuredNotificationContentHeight = 280
+        model.measuredPanelContentHeight = 280
 
         model.notePointerInsideIslandSurface()
 
@@ -1595,7 +1595,7 @@ struct AppModelSessionListTests {
         #expect(model.notchOpenReason == .notification)
         #expect(model.islandSurface == currentSurface)
         #expect(model.activeIslandCardSession?.id == "current-session")
-        #expect(model.measuredNotificationContentHeight == 280)
+        #expect(model.measuredPanelContentHeight == 280)
     }
 
     @Test

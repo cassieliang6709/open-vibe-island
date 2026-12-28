@@ -827,17 +827,26 @@ final class AppModel {
         state.sessions
     }
 
-    /// Measured by SwiftUI GeometryReader in notification mode. Used by panel controller for sizing.
+    /// Measured by SwiftUI GeometryReader in the opened panel. Used by panel controller for sizing.
     /// Uses a tolerance of 2pt to avoid infinite layout loops caused by floating-point jitter
     /// in GeometryReader measurements across consecutive layout passes.
-    var measuredNotificationContentHeight: CGFloat = 0 {
+    var measuredPanelContentHeight: CGFloat = 0 {
         didSet {
-            let delta = abs(measuredNotificationContentHeight - oldValue)
-            if delta >= 2, measuredNotificationContentHeight > 0 {
+            let delta = abs(measuredPanelContentHeight - oldValue)
+            if delta >= 2, measuredPanelContentHeight > 0 {
                 overlay.refreshOverlayPlacementIfVisible()
             }
         }
     }
+
+    /// Set by the keyboard shortcut, cleared when the panel closes.
+    @ObservationIgnored var panelOpenedFromKeyboard = false
+    @ObservationIgnored var panelHotKey: GlobalHotKey?
+    /// Start time of the current task while it is minutes away.
+    var upcomingStartText: String?
+    @ObservationIgnored var panelClockTask: Task<Void, Never>?
+    /// Title on its way from the panel to the notch; nil once it has landed.
+    var panelTitleFlight: String?
 
     var surfacedSessions: [AgentSession] {
         sessionBuckets.primary
@@ -1217,6 +1226,8 @@ final class AppModel {
         }
         refreshOverlayDisplayConfiguration()
         ensureOverlayPanel()
+        registerPanelHotKey()
+        startPanelClock()
         if shouldPerformBootAnimation {
             performBootAnimation()
         }

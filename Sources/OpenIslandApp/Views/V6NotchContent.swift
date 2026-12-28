@@ -259,6 +259,8 @@ struct V6ClosedPill: View {
 
     /// Active focus block: countdown and task beside the glyph.
     var focus: FocusPillContent? = nil
+    /// The task text is still flying in from the panel.
+    var hidesTask = false
 
     var body: some View {
         switch layout {
@@ -325,6 +327,21 @@ struct V6ClosedPill: View {
         )
     }
 
+    /// Leading edge of the focus task text, from the pill's leading edge.
+    func taskLeadingX(_ focus: FocusPillContent) -> CGFloat {
+        switch layout {
+        case .external: pad + 24 + 8 + focus.leadingWidth + 6
+        case .macbook: resolvedWidth - pad - taskWidth(focus)
+        }
+    }
+
+    func taskWidth(_ focus: FocusPillContent) -> CGFloat {
+        switch layout {
+        case .external: focus.taskWidth
+        case .macbook: min(focus.measuredTaskWidth, macbookWingWidth - pad - 5)
+        }
+    }
+
     /// The focus block replaces the center label on external displays.
     private var shownLabel: String? {
         focus == nil ? label : nil
@@ -353,6 +370,8 @@ struct V6ClosedPill: View {
                     FocusPillCountdown(content: focus)
                         .padding(.leading, 8)
                     FocusPillTask(content: focus)
+                        .opacity(hidesTask ? 0 : 1)
+                        .animation(nil, value: hidesTask)
                         .frame(maxWidth: focus.taskWidth, alignment: .leading)
                         .padding(.leading, 6)
                 }
@@ -418,6 +437,8 @@ struct V6ClosedPill: View {
                 HStack(spacing: 5) {
                     Spacer(minLength: 0)
                     FocusPillTask(content: focus)
+                        .opacity(hidesTask ? 0 : 1)
+                        .animation(nil, value: hidesTask)
                     if waitingCount > 0 {
                         WaitingOnYouBadge(count: waitingCount)
                     }

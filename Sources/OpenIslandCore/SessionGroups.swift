@@ -29,6 +29,16 @@ public struct SessionGroups: Equatable, Sendable {
         idle = Self.sorted(idle, by: \.updatedAt, >)
     }
 
+    /// Finished sessions in `ids` wait for the user after all; approvals and
+    /// structured questions stay first. No session ends up in two groups.
+    public func movingToWaiting(_ ids: Set<String>) -> SessionGroups {
+        var groups = self
+        groups.waiting += Self.sorted((unseenFinished + idle).filter { ids.contains($0.id) }, by: \.updatedAt, <)
+        groups.unseenFinished.removeAll { ids.contains($0.id) }
+        groups.idle.removeAll { ids.contains($0.id) }
+        return groups
+    }
+
     /// Ties fall back to the id so equal dates never reorder between renders.
     private static func sorted(
         _ sessions: [AgentSession],

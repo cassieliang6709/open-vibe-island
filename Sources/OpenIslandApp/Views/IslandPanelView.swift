@@ -104,6 +104,7 @@ struct IslandPanelView: View {
     var model: AppModel
     private var lang: LanguageManager { model.lang }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovering = false
     @State private var showingQuitConfirmation = false
     @State private var keepsOpenedSurfaceMounted = false
@@ -160,7 +161,7 @@ struct IslandPanelView: View {
     }
 
     private var openedHeaderButtonsWidth: CGFloat {
-        (Self.headerControlButtonSize * 4) + (Self.headerControlSpacing * 3)
+        (Self.headerControlButtonSize * 3) + (Self.headerControlSpacing * 2)
     }
 
     private var openedHeaderHorizontalPadding: CGFloat {
@@ -191,6 +192,7 @@ struct IslandPanelView: View {
             syncOpenedSurfaceMount(with: model.notchStatus, immediate: true)
         }
         .onChange(of: model.notchStatus) { _, status in
+            if reduceMotion { model.panelTitleFlight = nil }
             syncOpenedSurfaceMount(with: status)
         }
     }
@@ -226,6 +228,9 @@ struct IslandPanelView: View {
                         )
                         .clipShape(transitionSurfaceShape)
                         .opacity(usesOpenedVisualState ? 1 : 0)
+                        .opacity(model.panelTitleFlight == nil ? 1 : 0)
+                        // At once: a cross-fade would show the title twice.
+                        .animation(nil, value: model.panelTitleFlight)
                         .transition(.opacity.animation(.easeOut(duration: 0.18).delay(0.12)))
                         .allowsHitTesting(usesOpenedVisualState)
                 }
@@ -233,6 +238,10 @@ struct IslandPanelView: View {
                 v6ClosedSurface(resolvedClosedPill)
                     .opacity(usesOpenedVisualState ? 0 : 1)
                     .allowsHitTesting(!usesOpenedVisualState)
+
+                if let title = model.panelTitleFlight, let focus = resolvedClosedPill.focus {
+                    titleFlight(title, focus: focus, pill: resolvedClosedPill, openedWidth: openedWidth)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .top)
         }
@@ -250,6 +259,27 @@ struct IslandPanelView: View {
             if model.notchStatus != .opened {
                 model.notchOpen(reason: .click)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func titleFlight(
+        _ title: String, focus: FocusPillContent, pill: V6ClosedPill, openedWidth: CGFloat
+    ) -> some View {
+        let pillLeading = (openedWidth - pill.resolvedWidth) / 2
+        PanelTitleFlight(
+            title: title,
+            from: CGPoint(
+                x: sessionListSideInset,
+                y: closedNotchHeight + PanelHost.topPadding + PanelStyle.rowHeight / 2
+            ),
+            to: CGPoint(x: pillLeading + pill.taskLeadingX(focus), y: closedNotchHeight / 2),
+            finalWidth: pill.taskWidth(focus)
+        )
+        .transition(.identity)
+        .task {
+            try? await Task.sleep(for: .seconds(PanelTitleFlight.duration))
+            model.panelTitleFlight = nil
         }
     }
 
@@ -296,7 +326,8 @@ struct IslandPanelView: View {
             minWidth: 70,
             background: model.islandBackgroundStyle.color,
             waitingCount: model.closedPillWaitingCount,
-            focus: closedFocusContent
+            focus: closedFocusContent,
+            hidesTask: model.panelTitleFlight != nil
         )
     }
 
@@ -352,7 +383,7 @@ struct IslandPanelView: View {
             openedHeaderContent
                 .frame(height: closedNotchHeight)
 
-            openedContent
+            openedContent(width: openedWidth)
                 .frame(width: openedWidth)
                 .frame(maxHeight: max(0, openedHeight - closedNotchHeight), alignment: .top)
                 .clipped()
@@ -413,17 +444,6 @@ struct IslandPanelView: View {
     private var openedHeaderButtons: some View {
         HStack(spacing: Self.headerControlSpacing) {
             headerIconButton(
-                systemName: "timer",
-                tint: model.focusTimerEnabled ? V6Palette.paper.opacity(0.95) : .white.opacity(0.62),
-                accessibilityLabel: model.lang.t(model.focusTimerEnabled ? "island.focus.turnOff" : "island.focus.turnOn")
-            ) {
-                model.focusTimerEnabled.toggle()
-            }
-            // A click-opened panel is key; keep stray Space presses from
-            // flipping the timer while the user types elsewhere.
-            .focusable(false)
-
-            headerIconButton(
                 systemName: model.isSoundMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
                 tint: model.isSoundMuted ? .orange.opacity(0.92) : .white.opacity(0.62)
             ) {
@@ -461,42 +481,14 @@ struct IslandPanelView: View {
         .accessibilityLabel(accessibilityLabel ?? systemName)
     }
 
-    private var openedContent: some View {
-        VStack(spacing: 8) {
-            if !model.focusSummaryItems.isEmpty {
-                FocusSummaryCard(model: model, sideInset: sessionListSideInset)
+    private func openedContent(width: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            if model.showsInstallHooksHint {
+                installHooksHint
+                    .padding(.horizontal, sessionListSideInset)
+                    .padding(.top, 8)
             }
-
-            if model.showsFocusTimerCard {
-                FocusTimerSection(model: model, sideInset: sessionListSideInset)
-                    .onAppear { model.refreshFocusTodos() }
-            }
-
-            if !model.isInFocusMode {
-                normalModeContent
-            }
-        }
-        .padding(.bottom, 0)
-    }
-
-    @ViewBuilder
-    private var normalModeContent: some View {
-        if model.showsInstallHooksHint {
-            installHooksHint
-                .padding(.horizontal, 18)
-                .padding(.top, 8)
-        }
-
-        if model.shouldShowSessionBootstrapPlaceholder {
-            sessionBootstrapPlaceholder
-                .padding(.horizontal, 18)
-                .padding(.top, 8)
-        } else if model.islandListSessions.isEmpty {
-            emptyState
-                .padding(.horizontal, 18)
-                .padding(.top, 8)
-        } else {
-            sessionList
+            PanelHost(model: model, sideInset: sessionListSideInset, width: width)
         }
     }
 
@@ -611,7 +603,7 @@ struct IslandPanelView: View {
                     )
                     .onPreferenceChange(NotificationContentHeightKey.self) { height in
                         if height > 0 {
-                            model.measuredNotificationContentHeight = height
+                            model.measuredPanelContentHeight = height
                         }
                     }
             } else {

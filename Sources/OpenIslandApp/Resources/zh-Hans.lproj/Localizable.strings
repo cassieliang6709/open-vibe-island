@@ -276,3 +276,35 @@
 "island.focusSummary.completion" = "跑完";
 "island.focusSummary.justNow" = "刚刚";
 "island.focusSummary.minutesAgo" = "%lld 分钟";
+
+/* Notch panel */
+"panel.today.done" = "今天的事做完了";
+"panel.start" = "开始 %lld 分钟";
+"panel.queue" = "连做 %lld 件";
+"panel.cancel" = "取消";
+"panel.finish" = "做完了";
+"panel.minutes" = "%lld 分钟";
+"panel.add" = "加一件事";
+"panel.moreTasks" = "还有 %lld 件";
+"panel.moreWaiting" = "还有 %lld 个在等你";
+"panel.complete" = "完成 %@";
+"panel.enqueue" = "排队 %@";
+"panel.runs" = "%1$@ 运行";
+"panel.asks" = "%1$@ 问：%2$@";
+"panel.replies" = "%@ 在等你回复";
+"panel.deny" = "拒绝";
+"panel.allow" = "允许";
+"panel.review" = "查看";
+"panel.answer" = "回答";
+"panel.open" = "打开";
+"panel.submit" = "提交";
+"panel.write" = "自己写";
+"panel.finished" = "%lld 个跑完了";
+"panel.seen" = "知道了";
+"panel.running" = "%lld 个在跑";
+"panel.idle" = "%lld 个空闲";
+"panel.join" = "，";
+"panel.pause" = "暂停";
+"panel.resume" = "继续";
+"panel.extend" = "再来 %lld 分钟";
+"panel.always" = "始终允许 %@";
